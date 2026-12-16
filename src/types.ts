@@ -336,6 +336,14 @@ export interface DetectedSubscription {
   alerts: SubscriptionAlert[];
   isConfirmed: boolean;
   isDismissed: boolean;
+  /** Moneda en la que se cobra, tal como viene de los movimientos; ausente = la del hogar. */
+  currency?: CurrencyType;
+  /**
+   * Solo tras llevarla a la moneda del hogar (proyectarSuscripcionesABase):
+   * lo que realmente se cobra, antes de convertir. Los importes de arriba ya
+   * estan en la moneda del hogar.
+   */
+  original?: { currency: CurrencyType; amount: number };
 }
 
 export interface SubscriptionAlert {

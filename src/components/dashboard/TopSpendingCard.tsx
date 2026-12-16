@@ -4,6 +4,7 @@ import { Transaction, DetectedSubscription, RecurringTransaction } from '../../t
 import { getCategoryById } from '../../utils/categoryHelpers';
 import { normalizeDescription } from '../../utils/descriptionNormalizer';
 import { detectSubscriptions } from '../../utils/subscriptionDetector';
+import { projectSubscriptionsToBase, projectRecurringToBase } from '../../utils/fx';
 import { formatCurrencyCompact } from '../../utils/calculations';
 
 type ViewMode = 'subscriptions' | 'merchants' | 'categories';
@@ -119,7 +120,9 @@ function recurringMonthly(r: RecurringTransaction): number {
 }
 
 function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTransaction[], limit: number): TopItem[] {
-  const detected = detectSubscriptions(transactions);
+  // En la moneda del hogar: un cobro en dolares sumado en crudo parece soles.
+  const detected = projectSubscriptionsToBase(detectSubscriptions(transactions));
+  recurring = projectRecurringToBase(recurring);
   const active = detected.filter(s => !s.isDismissed);
 
   // Build items from recurring transactions (primary source)

@@ -102,7 +102,13 @@ export function SubscriptionCard({
 
       {/* Stats grid */}
       <div className="sub-stats">
-        <StatBox label="Mensual" value={formatCurrency(monthly, currency)} />
+        <StatBox
+          label="Mensual"
+          value={formatCurrency(monthly, currency)}
+          sub={subscription.original
+            ? `Cobra ${formatCurrency(subscription.original.amount, subscription.original.currency)} · cambio de hoy`
+            : undefined}
+        />
         <StatBox label="Últimos 12m" value={formatCurrency(subscription.totalLast12Months, currency)} />
         <StatBox
           label="Próximo cobro"
@@ -205,7 +211,7 @@ export function SubscriptionCard({
                 {tx.description}
               </span>
               <span style={{ fontWeight: 600, color: 'var(--danger)', flexShrink: 0 }}>
-                {formatCurrency(tx.amount, currency)}
+                {formatCurrency(tx.amount, tx.currency || currency)}
               </span>
             </div>
           ))}

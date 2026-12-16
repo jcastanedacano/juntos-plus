@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Transaction, RecurringTransaction, Budget, SavingsGoal, Debt, CurrencyType } from '../types';
+import { Transaction, RecurringTransaction, Budget, SavingsGoal, Debt, DetectedSubscription, CurrencyType } from '../types';
 import { tokenOpcional } from '../auth/getToken';
 import { getAPIUrl } from './storageAPI';
 
@@ -10,7 +10,7 @@ export {
 } from './fxTasas';
 import {
   FxRates, DEFAULT_FX_RATES, relativas, aPen, getMonedaBase,
-  convertirImporte, proyectarABase, proyectarMetaABase, proyectarDeudaABase,
+  convertirImporte, proyectarABase, proyectarMetaABase, proyectarDeudaABase, proyectarSuscripcionesABase,
   fijarMonedaBase as fijarMonedaBaseSinAvisar,
 } from './fxTasas';
 
@@ -177,6 +177,11 @@ export function projectBudgetsToBase(budgets: Budget[], rates?: FxRates): Budget
 /** Metas llevan dos importes propios --meta y ahorrado--, no uno. */
 export function projectGoalsToBase(goals: SavingsGoal[], rates?: FxRates): SavingsGoal[] {
   return proyectarMetaABase(goals, getMonedaBase(), rates || getFxRates());
+}
+
+/** Suscripciones: conservan lo que se cobra en origen y suman en la moneda del hogar. */
+export function projectSubscriptionsToBase(subs: DetectedSubscription[], rates?: FxRates): DetectedSubscription[] {
+  return proyectarSuscripcionesABase(subs, getMonedaBase(), rates || getFxRates());
 }
 
 /** Deudas: saldo y cuota llevan su propia moneda. */

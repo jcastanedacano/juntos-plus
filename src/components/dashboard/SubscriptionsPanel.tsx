@@ -3,6 +3,7 @@ import { CreditCard, ChevronDown, ChevronUp, Check, EyeOff, Ban, List, AlertTria
 import { Transaction, DetectedSubscription, RecurringTransaction } from '../../types';
 import { detectSubscriptions, getSubscriptionStats } from '../../utils/subscriptionDetector';
 import { formatCurrency, formatCurrencyCompact } from '../../utils/calculations';
+import { useFxRates, projectSubscriptionsToBase } from '../../utils/fx';
 import { addMonths, addWeeks, addYears } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
 
@@ -71,6 +72,7 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
   const [selectedSub, setSelectedSub] = useState<string | null>(null);
   const [showTransactions, setShowTransactions] = useState<string | null>(null);
 
+  const fxRates = useFxRates();
   const detected = useMemo(() => {
     const autoDetected = detectSubscriptions(transactions);
     const fromRecurring = recurring
@@ -79,8 +81,9 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
     // Merge: recurring first, then auto-detected (avoid duplicates by name)
     const names = new Set(fromRecurring.map(s => s.normalizedName.toLowerCase()));
     const uniqueAuto = autoDetected.filter(s => !names.has(s.normalizedName.toLowerCase()));
-    return [...fromRecurring, ...uniqueAuto];
-  }, [transactions, recurring]);
+    // Importes en la moneda del hogar; lo cobrado en origen queda en `original`.
+    return projectSubscriptionsToBase([...fromRecurring, ...uniqueAuto], fxRates);
+  }, [transactions, recurring, fxRates]);
 
   // Apply local state overrides
   const subs = useMemo(() => detected.map(s => ({
@@ -217,6 +220,11 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
                   </div>
                   <div className="subs-item-right">
                     <div className="subs-item-amount">{formatCurrency(sub.estimatedAmount, currency)}</div>
+                    {sub.original && (
+                      <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-muted)' }}>
+                        {formatCurrency(sub.original.amount, sub.original.currency)}
+                      </div>
+                    )}
                     <div className="subs-item-monthly">
                       {sub.frequency !== 'monthly' && (
                         <span style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-muted)' }}>
@@ -290,7 +298,7 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
                           <div key={tx.id} className="subs-tx-row">
                             <span className="subs-tx-date">{parseDateOnly(tx.date).toLocaleDateString('es-PE')}</span>
                             <span className="subs-tx-desc">{tx.description}</span>
-                            <span className="subs-tx-amount">{formatCurrency(tx.amount, currency)}</span>
+                            <span className="subs-tx-amount">{formatCurrency(tx.amount, tx.currency || currency)}</span>
                           </div>
                         ))}
                       </div>

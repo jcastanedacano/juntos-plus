@@ -215,3 +215,80 @@
     position: static;
   }
 }
+
+/* Tarjeta de suscripcion en escritorio
+   ------------------------------------
+   El marcado paso a clases (sub-stats, sub-stat, sub-action) cuando se disenio
+   la version movil, pero solo la movil recibio reglas: en escritorio las
+   metricas salian apiladas como texto suelto y las acciones como botones sin
+   estilo del navegador. Se acota a lo que NO es movil para no pisar la hoja
+   Classical. */
+.app-layout:not(.is-mobile) .sub-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.app-layout:not(.is-mobile) .sub-stat {
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.app-layout:not(.is-mobile) .sub-stat-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.app-layout:not(.is-mobile) .sub-stat-value {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.app-layout:not(.is-mobile) .sub-stat-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.app-layout:not(.is-mobile) .sub-stat-value.warn,
+.app-layout:not(.is-mobile) .sub-stat-sub.warn {
+  color: var(--danger);
+}
+
+.app-layout:not(.is-mobile) .sub-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.app-layout:not(.is-mobile) .sub-action:hover {
+  border-color: var(--accent-blue);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.app-layout:not(.is-mobile) .sub-action:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}

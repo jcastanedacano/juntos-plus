@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react
 import './App.css';
 import { useIsAuthenticated } from '@azure/msal-react';
 import { Transaction, SavingsGoal, Budget, RecurringTransaction, Account, DetectedSubscription, CreditStatementHistoryEntry, Investment, HogarConfig, Debt } from './types';
-import { getFxRates, refreshFxRates, fijarMonedaBase, useFxRates, projectRecurringToBase } from './utils/fx';
+import { getFxRates, refreshFxRates, fijarMonedaBase, useFxRates, projectRecurringToBase, projectSubscriptionsToBase } from './utils/fx';
 import { gastoRecurrenteMensual, aplicarMetaEmergencia, nuevoFondoEmergencia, esFondoEmergencia } from './utils/fondoEmergencia';
 import { getMyOwnerRole } from './utils/userIdentity';
 import { storageAPI as storage } from './utils/storage';
@@ -158,7 +158,7 @@ function App() {
   // Detected subscriptions (cached for Savings Center)
   // Derivado de las transacciones. Antes era useState y nadie llamaba nunca a
   // su setter, asi que el Centro de Ahorro no tenia de donde sacar datos.
-  const detectedSubscriptions = useMemo<DetectedSubscription[]>(
+  const detectedSubscriptionsRaw = useMemo<DetectedSubscription[]>(
     () => collectSubscriptions(transactions, recurring, dismissedSubscriptions),
     [transactions, recurring, dismissedSubscriptions]
   );
@@ -1210,8 +1210,13 @@ function App() {
     // Map quarterly → monthly with adjusted amount; RecurringTransaction doesn't support quarterly
     const recurringFreq: RecurringTransaction['frequency'] =
       sub.frequency === 'quarterly' ? 'monthly' : sub.frequency;
+    // Se guarda lo que de verdad se cobra, en su moneda: el importe de la
+    // suscripcion puede venir ya convertido a la del hogar, y guardar eso sin
+    // moneda fijaria hoy un cambio que mañana ya no vale.
+    const importeReal = sub.original ? sub.original.amount : sub.estimatedAmount;
+    const monedaReal = sub.original ? sub.original.currency : sub.currency;
     const recurringAmount =
-      sub.frequency === 'quarterly' ? sub.estimatedAmount / 3 : sub.estimatedAmount;
+      sub.frequency === 'quarterly' ? importeReal / 3 : importeReal;
 
     const newRecurring: RecurringTransaction = {
       id: Date.now().toString(),
@@ -1224,6 +1229,7 @@ function App() {
       // guarde como medianoche UTC y se muestre el día anterior.
       nextDate: toStableDateISO(sub.nextExpectedDate),
       isActive: true,
+      ...(monedaReal ? { currency: monedaReal } : {}),
     };
     const updatedRecurring = [...recurring, newRecurring];
     setRecurring(updatedRecurring);
@@ -1258,6 +1264,11 @@ function App() {
   const gastoRecurrente = useMemo(
     () => gastoRecurrenteMensual(projectRecurringToBase(recurring, fxRates)),
     [recurring, fxRates]
+  );
+  // Con su moneda de origen conservada y los importes en la del hogar.
+  const detectedSubscriptions = useMemo(
+    () => projectSubscriptionsToBase(detectedSubscriptionsRaw, fxRates),
+    [detectedSubscriptionsRaw, fxRates]
   );
   const goalsView = useMemo(
     () => aplicarMetaEmergencia(goals, gastoRecurrente, getMonedaBase(), fxRates),

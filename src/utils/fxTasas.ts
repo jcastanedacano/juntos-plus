@@ -1,4 +1,4 @@
-import { CurrencyType } from '../types';
+import { CurrencyType, DetectedSubscription } from '../types';
 
 /**
  * Conversion entre monedas, sin nada alrededor.
@@ -101,6 +101,27 @@ export function proyectarABase<T extends { amount: number; currency?: string }>(
   return items.map(item => {
     if (!item.currency || item.currency === base) return item;
     return { ...item, amount: convertirImporte(item.amount, item.currency, base, rates), currency: base } as T;
+  });
+}
+
+/**
+ * Lleva suscripciones a la moneda del hogar para sumarlas y compararlas, y
+ * recuerda lo que de verdad se cobra: el precio fijo es el de origen --US$ 118--
+ * y el equivalente en soles se mueve con el cambio. Sin moneda propia, o ya en
+ * la base, no se toca ni se copia.
+ */
+export function proyectarSuscripcionesABase(
+  subs: DetectedSubscription[], base: string, rates: FxRates,
+): DetectedSubscription[] {
+  return subs.map(s => {
+    if (!s.currency || s.currency === base) return s;
+    return {
+      ...s,
+      estimatedAmount: convertirImporte(s.estimatedAmount, s.currency, base, rates),
+      totalLast12Months: convertirImporte(s.totalLast12Months, s.currency, base, rates),
+      currency: base as CurrencyType,
+      original: { currency: s.currency, amount: s.estimatedAmount },
+    };
   });
 }
 

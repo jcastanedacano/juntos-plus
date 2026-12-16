@@ -7,6 +7,8 @@ import { parseDateOnly } from './stableDate';
 interface MerchantGroup {
   normalizedName: string;
   category: string;
+  /** Un comercio que cobra en dolares y en soles son dos series distintas. */
+  currency?: Transaction['currency'];
   transactions: Transaction[];
 }
 
@@ -16,12 +18,15 @@ function groupByMerchant(transactions: Transaction[]): MerchantGroup[] {
 
   for (const tx of expenses) {
     const normalized = normalizeDescription(tx.description);
-    const key = normalized.normalizedName.toLowerCase();
+    // La moneda forma parte de la clave: promediar 118 dolares con 400 soles
+    // da un monto que no es ninguno de los dos.
+    const key = normalized.normalizedName.toLowerCase() + '|' + (tx.currency || '');
 
     if (!groups.has(key)) {
       groups.set(key, {
         normalizedName: normalized.normalizedName,
         category: normalized.suggestedCategory || tx.category,
+        currency: tx.currency,
         transactions: [],
       });
     }
@@ -261,7 +266,7 @@ export function detectSubscriptions(transactions: Transaction[]): DetectedSubscr
     if (missingAlert) alerts.push(missingAlert);
 
     subscriptions.push({
-      id: `sub_${group.normalizedName.toLowerCase().replace(/\s+/g, '_')}_${sorted[0].date}`,
+      id: `sub_${group.normalizedName.toLowerCase().replace(/\s+/g, '_')}${group.currency ? '_' + group.currency : ''}_${sorted[0].date}`,
       merchantName: group.transactions[0].description,
       normalizedName: group.normalizedName,
       category: group.category,
@@ -277,6 +282,7 @@ export function detectSubscriptions(transactions: Transaction[]): DetectedSubscr
       alerts,
       isConfirmed: false,
       isDismissed: false,
+      ...(group.currency ? { currency: group.currency } : {}),
     });
   }
 
@@ -367,6 +373,7 @@ export function recurringToSubscription(r: RecurringTransaction): DetectedSubscr
     // Un recurrente pausado no es un costo vigente: se marca descartado para
     // que no sume en el Centro de Ahorro, pero sigue existiendo en la lista.
     isDismissed: !r.isActive,
+    ...(r.currency ? { currency: r.currency } : {}),
   };
 }
 

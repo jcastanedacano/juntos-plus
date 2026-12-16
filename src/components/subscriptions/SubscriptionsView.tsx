@@ -6,6 +6,7 @@ import { parseDateOnly } from '../../utils/stableDate';
 import { differenceInCalendarDays } from 'date-fns';
 import { analyzeSavings } from '../../utils/savingsAnalyzer';
 import { formatCurrency } from '../../utils/calculations';
+import { useFxRates, projectSubscriptionsToBase } from '../../utils/fx';
 import { SubscriptionCard } from './SubscriptionCard';
 import { SubscriptionCalendar } from './SubscriptionCalendar';
 import { SubscriptionTimeline } from './SubscriptionTimeline';
@@ -33,15 +34,18 @@ export function SubscriptionsView({ transactions, recurring, currency, dismissed
   // `recurring` estaba declarado en las props y no se usaba: la vista solo
   // miraba el historial de transacciones, que exige 2 cargos del mismo
   // comercio para inferir nada. Los recurrentes declarados quedaban fuera.
-  const [subscriptions, setSubscriptions] = useState<DetectedSubscription[]>(() =>
+  const [subsOrigen, setSubscriptions] = useState<DetectedSubscription[]>(() =>
     collectSubscriptions(transactions, recurring, dismissedIds)
   );
+  // Importes en la moneda del hogar, con lo cobrado en origen conservado.
+  const fxRates = useFxRates();
+  const subscriptions = useMemo(() => projectSubscriptionsToBase(subsOrigen, fxRates), [subsOrigen, fxRates]);
 
   // Alta, baja o edicion de un recurrente tiene que reflejarse aca sin
   // obligar a salir y volver a entrar a la vista.
   const signature = useMemo(
     () => [
-      ...recurring.map(r => `${r.id}:${r.amount}:${r.isActive}:${r.nextDate}`),
+      ...recurring.map(r => `${r.id}:${r.amount}:${r.currency || ''}:${r.isActive}:${r.nextDate}`),
       `dismissed:${dismissedIds.join(',')}`,
     ].join('|'),
     [recurring, dismissedIds]

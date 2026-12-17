@@ -43,6 +43,8 @@ function recurringToSubscription(r: RecurringTransaction): DetectedSubscription 
     alerts: [],
     isConfirmed: true,
     isDismissed: !r.isActive,
+    // Sin esto un cobro en dolares se mostraba como soles sin convertir.
+    ...(r.currency ? { currency: r.currency } : {}),
   };
 }
 

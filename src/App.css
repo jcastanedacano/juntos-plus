@@ -5709,3 +5709,33 @@ html:not(.is-mobile) .subs-viewtoggle-btn[aria-selected='true'] {
   background: rgba(108, 142, 239, 0.15);
   color: var(--text-primary);
 }
+
+/* Icono del calendario en campos de fecha/hora: el nativo es negro y se pierde
+   sobre fondo oscuro. Se pinta con el color del texto (sirve en claro y oscuro). */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator,
+input[type="week"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.8;
+  background: currentColor;
+  -webkit-mask: var(--picker-icon) center / 1.1rem 1.1rem no-repeat;
+  mask: var(--picker-icon) center / 1.1rem 1.1rem no-repeat;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="month"]::-webkit-calendar-picker-indicator:hover,
+input[type="week"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+input[type="date"],
+input[type="month"],
+input[type="week"],
+input[type="datetime-local"] {
+  --picker-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>");
+}
+input[type="time"] {
+  --picker-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M12 6v6l4 2'/></svg>");
+}

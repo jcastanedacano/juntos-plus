@@ -59,7 +59,8 @@ export const MonthSelector = ({
 
       {!isCurrentMonth && (
         <button className="current-month-chip" onClick={onResetToCurrentMonth}>
-          Viendo: {capitalizedMonth} · <span className="chip-action">Volver a mes actual</span>
+          <span className="chip-context">Viendo: {capitalizedMonth} ·</span>
+          <span className="chip-action">Volver a mes actual</span>
         </button>
       )}
     </div>

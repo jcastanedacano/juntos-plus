@@ -35,6 +35,20 @@
   padding: 3px;
   border-radius: 9999px;
   border: 1px solid var(--border);
+  position: relative;
+  isolation: isolate;
+}
+
+/* El fondo del periodo elegido es una pieza aparte que se desliza hasta el. */
+.period-pildora {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--accent-green);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.38s cubic-bezier(0.22, 0.8, 0.2, 1), width 0.38s cubic-bezier(0.22, 0.8, 0.2, 1);
 }
 
 .period-btn {
@@ -60,6 +74,24 @@
   background: var(--accent-green);
   color: var(--bg-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* Con la pildora puesta, el boton no pinta su propio fondo, y el color del
+   texto cambia al ritmo de ella para que no quede oscuro sobre oscuro. */
+.header-period-filter.con-pildora .period-btn {
+  transition: color 0.3s ease, background-color var(--transition-fast);
+}
+
+.header-period-filter.con-pildora .period-btn.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .period-pildora,
+  .header-period-filter.con-pildora .period-btn {
+    transition: none;
+  }
 }
 
 .period-btn:focus-visible {

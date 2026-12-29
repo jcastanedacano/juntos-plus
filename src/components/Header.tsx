@@ -2,6 +2,7 @@ import { Plus, Download, Menu, LogOut } from 'lucide-react';
 import { useMsal } from '@azure/msal-react';
 import { cerrarSesion } from '../auth/salir';
 import { MonthSelector } from './MonthSelector';
+import { usePildora } from '../hooks/usePildora';
 
 export type PeriodFilter = 'month' | '3months' | 'year' | 'custom';
 
@@ -48,6 +49,7 @@ export function Header({
   const account = accounts[0];
 
   const handleLogout = () => { cerrarSesion(instance); };
+  const { ref: selectorRef, caja } = usePildora<HTMLDivElement>(periodFilter);
 
   // Quien entra con Google no tiene cuenta en MSAL. Antes el bloque entero
   // dependia de `account`, asi que a esos usuarios no se les dibujaba ni el
@@ -78,12 +80,20 @@ export function Header({
         )}
 
         {showPeriodFilter && (
-          <div className="header-period-filter">
+          <div ref={selectorRef} className={`header-period-filter ${caja ? 'con-pildora' : ''}`}>
+            {caja && (
+              <span
+                aria-hidden="true"
+                className="period-pildora"
+                style={{ width: caja.ancho, height: caja.alto, transform: `translate(${caja.x}px, ${caja.y}px)` }}
+              />
+            )}
             {(Object.keys(periodLabels) as PeriodFilter[]).map((period) => (
               <button
                 key={period}
                 className={`period-btn ${periodFilter === period ? 'active' : ''}`}
                 onClick={() => onPeriodChange(period)}
+                aria-pressed={periodFilter === period}
               >
                 {periodLabels[period]}
               </button>

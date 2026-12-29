@@ -10,6 +10,7 @@ import { useFxRates, projectSubscriptionsToBase } from '../../utils/fx';
 import { SubscriptionCard } from './SubscriptionCard';
 import { SubscriptionCalendar } from './SubscriptionCalendar';
 import { SubscriptionTimeline } from './SubscriptionTimeline';
+import { estiloPildora, usePildora } from '../../hooks/usePildora';
 
 interface SubscriptionsViewProps {
   transactions: Transaction[];
@@ -29,6 +30,7 @@ const MODOS: ViewMode[] = ['list', 'calendar', 'timeline'];
 export function SubscriptionsView({ transactions, recurring, currency, dismissedIds, onDismissedChange, onCreateRecurring }: SubscriptionsViewProps) {
   const [filter, setFilter] = useState<FilterType>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const { ref: toggleRef, caja: cajaToggle } = usePildora<HTMLDivElement>(viewMode);
   const [focusedSub, setFocusedSub] = useState<string | null>(null);
 
   // `recurring` estaba declarado en las props y no se usaba: la vista solo
@@ -169,13 +171,21 @@ export function SubscriptionsView({ transactions, recurring, currency, dismissed
         </div>
 
         <div className="subs-toolbar-right">
+        {/* Los tres botones miden distinto (el de «Calendario» es el mas ancho),
+            asi que el resaltado no puede ser un tercio exacto: lo desliza la
+            pieza medida, en escritorio y en movil. Las variables --cl-seg-*
+            quedan solo de respaldo mientras la pieza no se ha medido. */}
         <div
-          className="subs-viewtoggle cl-segmented"
+          ref={toggleRef}
+          className={`subs-viewtoggle cl-segmented ${cajaToggle ? 'con-pildora' : ''}`}
           style={{
             '--cl-seg-total': MODOS.length,
             '--cl-seg-activo': MODOS.indexOf(viewMode),
           } as React.CSSProperties}
         >
+          {cajaToggle && (
+            <span className="pildora subs-viewtoggle-pildora" aria-hidden="true" style={estiloPildora(cajaToggle)} />
+          )}
           <ViewToggleBtn icon={<List size={14} />} label="Lista" active={viewMode === 'list'} onClick={() => setViewMode('list')} />
           <ViewToggleBtn icon={<Calendar size={14} />} label="Calendario" active={viewMode === 'calendar'} onClick={() => setViewMode('calendar')} />
           <ViewToggleBtn icon={<GanttChartSquare size={14} />} label="Linea de tiempo" active={viewMode === 'timeline'} onClick={() => setViewMode('timeline')} />

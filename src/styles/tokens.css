@@ -109,6 +109,13 @@
   --transition-slow: 300ms ease;
   --transition-bounce: 300ms cubic-bezier(0.68, -0.55, 0.265, 1.55);
 
+  /* Deslizamiento: una pieza (la pildora de un selector) que viaja de un
+     boton al siguiente. Es mas lento que --transition-normal a proposito: el
+     ojo tiene que poder seguir el recorrido. */
+  --ease-glide: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --dur-glide: 0.38s;
+  --dur-press: 120ms;
+
   /* Layout */
   --sidebar-collapsed: 72px;
   --sidebar-expanded: 256px;

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Transaction } from '../../types';
 import { calculateOwnershipSplit } from '../../utils/ownership';
 import { useOwnerLabels } from '../../utils/ownerLabels';
-import { formatCurrency } from '../../utils/calculations';
+import { formatCurrency, esMesCerrado } from '../../utils/calculations';
 import { startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
 
@@ -13,6 +13,7 @@ interface OwnershipSplitCardProps {
 }
 
 export function OwnershipSplitCard({ transactions, currency, selectedMonth }: OwnershipSplitCardProps) {
+  const esteMes = esMesCerrado(selectedMonth || new Date()) ? 'ese mes' : 'este mes';
   const ownerLabels = useOwnerLabels();
   const monthTx = useMemo(() => {
     const ref = selectedMonth || new Date();
@@ -42,12 +43,12 @@ export function OwnershipSplitCard({ transactions, currency, selectedMonth }: Ow
       <div className="dr-card-head">
         <div>
           <div className="dr-card-title">Compartido vs individual</div>
-          <div className="dr-card-sub">¿Quién pagó qué este mes?</div>
+          <div className="dr-card-sub">¿Quién pagó qué {esteMes}?</div>
         </div>
       </div>
       {!hasAny ? (
         <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-          Sin gastos registrados este mes.
+          Sin gastos registrados {esteMes}.
         </div>
       ) : (
         <div className="split-card">

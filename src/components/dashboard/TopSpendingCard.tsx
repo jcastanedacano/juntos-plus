@@ -5,7 +5,7 @@ import { getCategoryById } from '../../utils/categoryHelpers';
 import { normalizeDescription } from '../../utils/descriptionNormalizer';
 import { detectSubscriptions } from '../../utils/subscriptionDetector';
 import { projectSubscriptionsToBase, projectRecurringToBase } from '../../utils/fx';
-import { formatCurrencyCompact } from '../../utils/calculations';
+import { formatCurrencyCompact, esMesCerrado } from '../../utils/calculations';
 
 type ViewMode = 'subscriptions' | 'merchants' | 'categories';
 
@@ -265,7 +265,7 @@ export function TopSpendingCard({ transactions, recurring = [], currency, select
 
           {top5.length === 0 && (
             <div style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-              {mode === 'subscriptions' ? 'Sin suscripciones detectadas' : 'Sin gastos este mes'}
+              {mode === 'subscriptions' ? 'Sin suscripciones detectadas' : esMesCerrado(selectedMonth || new Date()) ? 'Sin gastos ese mes' : 'Sin gastos este mes'}
             </div>
           )}
         </div>

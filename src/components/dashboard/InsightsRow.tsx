@@ -5,6 +5,7 @@ import { ownerOf } from '../../utils/ownership';
 import { useOwnerLabels } from '../../utils/ownerLabels';
 import { startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
+import { esMesCerrado } from '../../utils/calculations';
 
 interface InsightsRowProps {
   transactions: Transaction[];
@@ -75,15 +76,16 @@ export function InsightsRow({
     [transactions, recurring, budgets, selectedMonth]
   );
   const ref = selectedMonth || new Date();
+  const cerrado = esMesCerrado(ref);
 
   return (
     <>
       <div className="dr-section-head">
-        <h2>Sugerencias para esta semana</h2>
+        <h2>{cerrado ? 'Lo que destacó ese mes' : 'Sugerencias para esta semana'}</h2>
       </div>
       {insights.length === 0 ? (
         <div className="insights-empty">
-          Sin sugerencias por ahora: todo va en orden ✨
+          {cerrado ? 'Nada fuera de lo habitual ese mes.' : 'Sin sugerencias por ahora: todo va en orden ✨'}
         </div>
       ) : (
         <div className="insights-row">

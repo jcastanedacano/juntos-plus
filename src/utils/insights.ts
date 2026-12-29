@@ -2,6 +2,7 @@ import { Transaction, RecurringTransaction, Budget, FinancialInsight } from '../
 import { startOfMonth, endOfMonth, isWithinInterval, subMonths, differenceInDays, format, getDaysInMonth } from 'date-fns';
 import { toMonthlyAmount } from './recurringCalculations';
 import { parseDateOnly } from './stableDate';
+import { esMesCerrado } from './calculations';
 
 function getMonthTransactions(transactions: Transaction[], month: Date): Transaction[] {
   const start = startOfMonth(month);
@@ -31,6 +32,9 @@ export function generateInsights(
   const insights: FinancialInsight[] = [];
   const currentTx = getMonthTransactions(transactions, ref);
   const today = new Date();
+  // En un mes cerrado solo vale lo que describe lo ocurrido: nada de
+  // proyecciones, presupuesto diario ni las suscripciones de hoy.
+  const cerrado = esMesCerrado(ref, today);
   let id = 0;
 
   // 1. Phantom spending: small recurring charges that add up
@@ -38,7 +42,7 @@ export function generateInsights(
     r.isActive && r.type === 'expense' && toMonthlyAmount(r) < 20
   );
   const totalPhantom = smallRecurring.reduce((s, r) => s + toMonthlyAmount(r), 0);
-  if (totalPhantom > 100 && smallRecurring.length >= 3) {
+  if (!cerrado && totalPhantom > 100 && smallRecurring.length >= 3) {
     insights.push({
       id: `insight_${++id}`,
       type: 'phantom_spending',
@@ -65,7 +69,7 @@ export function generateInsights(
         id: `insight_${++id}`,
         type: 'unusual_spending',
         title: `Gasto inusual en ${category}`,
-        description: `Llevas S/ ${amount.toFixed(0)} este mes, un ${percent}% más que tu promedio de S/ ${avg.toFixed(0)}.`,
+        description: `${cerrado ? 'Gastaste' : 'Llevas'} S/ ${amount.toFixed(0)} ${cerrado ? 'ese' : 'este'} mes, un ${percent}% más que tu promedio de S/ ${avg.toFixed(0)}.`,
         severity: percent > 50 ? 'danger' : 'warning',
         value: amount - avg,
         category,
@@ -98,7 +102,7 @@ export function generateInsights(
   const projectedExpenses = totalExpenses + pendingRecurring + (totalExpenses / Math.max(dayOfMonth, 1)) * daysRemaining * 0.5;
   const projectedBalance = (totalIncome || expectedIncome) - projectedExpenses;
 
-  if (dayOfMonth >= 5) {
+  if (!cerrado && dayOfMonth >= 5) {
     insights.push({
       id: `insight_${++id}`,
       type: 'month_forecast',
@@ -112,7 +116,7 @@ export function generateInsights(
   }
 
   // 4. Spending pace
-  if (dayOfMonth >= 3) {
+  if (!cerrado && dayOfMonth >= 3) {
     const dailyRate = totalExpenses / dayOfMonth;
     const projectedTotal = dailyRate * daysInMonth;
     const monthlyBudget = budgets.reduce((s, b) => {
@@ -138,7 +142,7 @@ export function generateInsights(
   }
 
   // 5. Daily budget remaining
-  if (daysRemaining > 0) {
+  if (!cerrado && daysRemaining > 0) {
     const incomeThisMonth = totalIncome > 0 ? totalIncome : expectedIncome;
     const remaining = incomeThisMonth - totalExpenses - pendingRecurring;
     const dailyBudget = remaining / daysRemaining;
@@ -184,7 +188,9 @@ export function generateInsights(
           id: `insight_${++id}`,
           type: 'trend_alert',
           title: `Tendencia creciente: ${category}`,
-          description: `Esta categoría ha crecido ${growthRate}% en los últimos 3 meses.`,
+          description: cerrado
+            ? `Esta categoría creció ${growthRate}% en los 3 meses hasta ese mes.`
+            : `Esta categoría ha crecido ${growthRate}% en los últimos 3 meses.`,
           severity: 'warning',
           value: growthRate,
           category,

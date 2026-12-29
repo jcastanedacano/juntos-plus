@@ -39,7 +39,9 @@
   isolation: isolate;
 }
 
-/* El fondo del periodo elegido es una pieza aparte que se desliza hasta el. */
+/* El fondo del periodo elegido es una pieza aparte que se desliza hasta el.
+   Se desliza tambien con las animaciones del sistema apagadas, a proposito:
+   es un recorrido corto y pequeno, y asi se pidio. */
 .period-pildora {
   position: absolute;
   top: 0;
@@ -85,13 +87,6 @@
 .header-period-filter.con-pildora .period-btn.active {
   background: transparent;
   box-shadow: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .period-pildora,
-  .header-period-filter.con-pildora .period-btn {
-    transition: none;
-  }
 }
 
 .period-btn:focus-visible {

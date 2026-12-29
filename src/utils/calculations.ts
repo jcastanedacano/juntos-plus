@@ -3,6 +3,10 @@ import { startOfMonth, endOfMonth, eachDayOfInterval, format, differenceInMonths
 import { parseDateOnly, toDateInputValue } from './stableDate';
 import { localeActual } from './fxTasas';
 
+/** Un mes anterior al de hoy: ya no le quedan dias ni nada que proyectar. */
+export const esMesCerrado = (mes: Date, hoy: Date = new Date()): boolean =>
+  format(mes, 'yyyy-MM') < format(hoy, 'yyyy-MM');
+
 export const calculateStatistics = (transactions: Transaction[], month?: Date): Statistics => {
   // Si se proporciona un mes, filtrar transacciones de ese mes
   let filteredTransactions = transactions;

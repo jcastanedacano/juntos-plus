@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Wallet, Pencil } from 'lucide-react';
 import { Transaction, HogarConfig } from '../../types';
-import { formatCurrency } from '../../utils/calculations';
+import { formatCurrency, esMesCerrado } from '../../utils/calculations';
 import { useOwnerLabels } from '../../utils/ownerLabels';
 import { calcularMesadas, normalizarMesada, Mesada, Persona } from '../../utils/mesada';
 
@@ -40,6 +40,7 @@ export function MesadaCard({ transacciones, config, moneda, mes, variante = 'esc
   // Sin `mes`, la fecha nueva cambiaria de identidad en cada pintado: lo que
   // importa es el anio y el mes, y eso es lo que se vigila.
   const ref = mes || new Date();
+  const cerrado = esMesCerrado(ref);
   const anio = ref.getFullYear();
   const mesNum = ref.getMonth();
   const mesadas = useMemo(
@@ -132,7 +133,7 @@ export function MesadaCard({ transacciones, config, moneda, mes, variante = 'esc
                 </form>
               ) : m.estado === 'sin_mesada' ? (
                 <div style={{ marginTop: '0.3rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Sin mesada fijada.{m.gastado > 0 ? ` Lleva ${fmt(m.gastado)} de gasto personal este mes.` : ''}
+                  Sin mesada fijada.{m.gastado > 0 ? ` ${cerrado ? 'Gastó' : 'Lleva'} ${fmt(m.gastado)} de gasto personal ${cerrado ? 'ese' : 'este'} mes.` : ''}
                 </div>
               ) : (
                 <>
@@ -151,7 +152,7 @@ export function MesadaCard({ transacciones, config, moneda, mes, variante = 'esc
                       {fmt(m.gastado)} de {fmt(m.asignada)}
                     </span>
                     <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: m.estado === 'excedida' ? COLOR.excedida : 'var(--text-primary)' }}>
-                      {m.estado === 'excedida' ? `Te pasaste por ${fmt(-m.restante)}` : `Quedan ${fmt(m.restante)}`}
+                      {m.estado === 'excedida' ? `Te pasaste por ${fmt(-m.restante)}` : `${cerrado ? 'Sobraron' : 'Quedan'} ${fmt(m.restante)}`}
                     </span>
                   </div>
                 </>

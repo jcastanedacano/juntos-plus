@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DisponibleRealBreakdown, MonthEndForecast, formatCurrency } from '../../utils/calculations';
+import { DisponibleRealBreakdown, MonthEndForecast, formatCurrency, esMesCerrado } from '../../utils/calculations';
 import { Statistics, Budget, Transaction } from '../../types';
 import { getCurrencyBreakdown } from '../../utils/currencyBreakdown';
 import { useFxRates } from '../../utils/fx';
@@ -52,6 +52,7 @@ export function HeroCard({
   allTransactions = [],
 }: HeroCardProps) {
   const ref = selectedMonth || new Date();
+  const cerrado = esMesCerrado(ref);
   const fxRates = useFxRates();
 
   // Secondary-currency chip — sums non-base currency activity for this
@@ -123,7 +124,7 @@ export function HeroCard({
       <div className="hero-left">
         <div className="hero-eyebrow">
           <span className="pulse" />
-          <span>Disponible real · queda este mes</span>
+          <span>Disponible real · {cerrado ? 'así cerró el mes' : 'queda este mes'}</span>
         </div>
         <div className={`hero-amount ${isNeg ? 'negative' : ''}`}>
           <span className="currency">{sign}{sym}</span>
@@ -131,9 +132,19 @@ export function HeroCard({
           <span className="cents">{cents}</span>
         </div>
         <p className="hero-meaning">
-          Después de pagar lo <strong>comprometido</strong> y reservar tus <strong>metas</strong>,
-          tienes esto para el resto de <strong>{monthName(ref)}</strong>. A tu ritmo actual,
-          terminarás con <strong className={eom >= 0 ? 'eom-pos' : 'eom-neg'}>{eomFormatted}</strong>.
+          Después de pagar lo <strong>comprometido</strong> y reservar tus <strong>metas</strong>,{' '}
+          {cerrado ? (
+            <>
+              esto es lo que quedó en <strong>{monthName(ref)}</strong>. Entre ingresos y gastos
+              registrados, el mes cerró en{' '}
+            </>
+          ) : (
+            <>
+              tienes esto para el resto de <strong>{monthName(ref)}</strong>. A tu ritmo actual,
+              terminarás con{' '}
+            </>
+          )}
+          <strong className={eom >= 0 ? 'eom-pos' : 'eom-neg'}>{eomFormatted}</strong>.
         </p>
 
         {secondaryBuckets.length > 0 && (
@@ -180,7 +191,7 @@ export function HeroCard({
             ) : (
               <div className="legend-item">
                 <span className="legend-swatch" style={{ background: 'var(--accent-green)' }} />
-                Libre <span className="num">{formatCurrency(free, currency)}</span>
+                {cerrado ? 'Sobró' : 'Libre'} <span className="num">{formatCurrency(free, currency)}</span>
               </div>
             )}
           </div>
@@ -189,7 +200,7 @@ export function HeroCard({
 
       <aside className="hero-right">
         <div className="hero-right-head">
-          <h3>Ritmo del mes</h3>
+          <h3>{cerrado ? 'Resumen del mes' : 'Ritmo del mes'}</h3>
           <span
             className="hero-fx-chip"
             title={`Tipo de cambio · USD ${tasa(fxRates.USD)} · EUR ${tasa(fxRates.EUR)} (editable en Pareja)`}
@@ -236,13 +247,15 @@ export function HeroCard({
               )}
             </span>
           </div>
-          <div className="pace-row">
-            <span className="pace-label">Día gastable</span>
-            <span className="pace-value">
-              <span className="num">{formatCurrency(daily, currency)} / día</span>
-              <span className="delta-pill flat">{daysRemaining} {daysRemaining === 1 ? 'día' : 'días'}</span>
-            </span>
-          </div>
+          {!cerrado && (
+            <div className="pace-row">
+              <span className="pace-label">Día gastable</span>
+              <span className="pace-value">
+                <span className="num">{formatCurrency(daily, currency)} / día</span>
+                <span className="delta-pill flat">{daysRemaining} {daysRemaining === 1 ? 'día' : 'días'}</span>
+              </span>
+            </div>
+          )}
         </div>
       </aside>
     </section>

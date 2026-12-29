@@ -129,16 +129,19 @@
   gap: 2px;
 }
 
+/* La pieza que se desliza (.pildora, glide.css) toma posicion y tamano del
+   boton elegido, medidos en el navegador; antes era un tercio del ancho menos
+   2px, que se desviaba hasta 1.3px de la pestania. */
 .txn-segmented-indicator {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(33.333% - 2px);
-  height: calc(100% - 6px);
   background: var(--accent-green);
   border-radius: 6px;
-  transition: transform var(--transition-normal);
   z-index: 0;
+}
+
+/* Si la pieza aun no se midio, la pestania activa pinta su propio fondo para
+   que el texto oscuro nunca quede sobre oscuro. */
+.txn-segmented:not(.con-pildora) .txn-segmented-tab--active {
+  background: var(--accent-green);
 }
 
 .txn-segmented-tab {
@@ -157,7 +160,9 @@
   font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
-  transition: color var(--transition-fast);
+  /* El color cambia al ritmo de la pieza: si cambiara antes, el texto oscuro
+     cruzaria un instante sobre el fondo oscuro. */
+  transition: color 0.3s ease, scale var(--dur-press) ease-out;
 }
 
 .txn-segmented-tab--active {

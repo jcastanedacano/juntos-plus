@@ -1,0 +1,49 @@
+/* Selectores que deslizan y botones que responden al pulsar (escritorio).
+
+   El movil tiene su propio sistema (classical.css: sus pestanias, chips y
+   boton central ya responden al pulsar) y no se toca desde aqui. */
+
+/* La pieza que viaja hasta el boton elegido. La posicion y el tamano llegan en
+   linea desde usePildora, medidos del boton real; aqui solo el movimiento.
+   Cada selector pone su color, su radio y su z-index. */
+.pildora {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dur-glide) var(--ease-glide),
+    width var(--dur-glide) var(--ease-glide),
+    height var(--dur-glide) var(--ease-glide);
+}
+
+/* Pulsar hunde el boton un 6 %. Se anima la propiedad `scale` y no `transform`
+   para no pisar ningun transform que el boton ya tenga. */
+html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters .cl-chip) {
+  position: relative;
+}
+
+html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters .cl-chip):active {
+  scale: 0.94;
+}
+
+/* Escalar encoge la caja de verdad, y un clic que empieza cerca del borde
+   caeria fuera del boton. Mientras esta pulsado, un pseudo-elemento invisible
+   devuelve la zona perdida: 1 / 0.94 = +6.4 % de lado, o sea ~3.2 % por cada
+   borde; se pone 3.5 %. Solo existe durante la pulsacion, asi que no estorba a
+   los botones vecinos el resto del tiempo. */
+html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters .cl-chip):active::before {
+  content: '';
+  position: absolute;
+  inset: -3.5%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pildora {
+    transition: none;
+  }
+
+  html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters .cl-chip):active {
+    scale: none;
+  }
+}

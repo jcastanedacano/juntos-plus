@@ -122,6 +122,75 @@
   }
 }
 
+/* Cabecera en computadora: nunca debe ensanchar la pagina. Si los controles no
+   entran en una fila, bajan de linea; el usuario se queda a la derecha. */
+@media (min-width: 769px) {
+  .app-header {
+    height: auto;
+    min-height: 64px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    gap: 0.75rem;
+  }
+
+  .header-left {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    min-width: 0;
+  }
+
+  /* Al ver otro mes, el aviso va al lado del selector y solo ofrece volver:
+     el mes ya se lee en el selector. */
+  .app-header .month-selector-container {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .app-header .month-display,
+  .app-header .current-month-chip {
+    white-space: nowrap;
+  }
+
+  .app-header .chip-context {
+    display: none;
+  }
+}
+
+/* En columnas angostas el desglose de salud financiera baja debajo del
+   indicador en vez de salirse de la tarjeta. */
+@media (min-width: 769px) {
+  .health-score-body {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .health-score-card .health-score-breakdown {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+/* Con ese aviso puesto hace falta el sitio del correo. */
+@media (min-width: 769px) and (max-width: 1440px) {
+  .app-header:has(.current-month-chip) .header-user-name {
+    display: none;
+  }
+}
+
+/* En ventanas medianas se quita el correo (quedan las iniciales y salir) y se
+   juntan los controles, para que todo siga en una sola fila. */
+@media (min-width: 769px) and (max-width: 1180px) {
+  .header-left {
+    column-gap: 0.75rem;
+  }
+
+  .header-user-name {
+    display: none;
+  }
+}
+
 /* ========================================
    MOBILE-FIRST RESPONSIVE OVERHAUL
    ======================================== */

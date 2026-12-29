@@ -13,6 +13,7 @@
 @import './styles/subscriptions.css';
 @import './styles/mobile-sheets.css';
 @import './styles/classical.css';
+@import './styles/glide.css';
 
 /* ===== Login Portal ===== */
 .login-page {
@@ -5652,7 +5653,7 @@ html:not(.is-mobile) .subs-filters .cl-chip {
   line-height: 1.4;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease, scale var(--dur-press) ease-out;
 }
 
 html:not(.is-mobile) .subs-filters .cl-chip:hover {
@@ -5679,6 +5680,16 @@ html:not(.is-mobile) .subs-viewtoggle {
   overflow: hidden;
   border: 1px solid var(--border-color);
   border-radius: 8px;
+  /* Contexto propio: la pieza que se desliza (z-index -1) queda debajo de los
+     botones pero encima del fondo del selector. */
+  position: relative;
+  isolation: isolate;
+}
+
+/* Misma pieza que ocupaba el fondo del boton elegido, ahora se desliza. */
+html:not(.is-mobile) .subs-viewtoggle-pildora {
+  z-index: -1;
+  background: rgba(108, 142, 239, 0.15);
 }
 
 html:not(.is-mobile) .subs-viewtoggle-btn {
@@ -5693,7 +5704,7 @@ html:not(.is-mobile) .subs-viewtoggle-btn {
   font-size: 0.8rem;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, scale var(--dur-press) ease-out;
 }
 
 html:not(.is-mobile) .subs-viewtoggle-btn:first-child {
@@ -5708,6 +5719,11 @@ html:not(.is-mobile) .subs-viewtoggle-btn:hover {
 html:not(.is-mobile) .subs-viewtoggle-btn[aria-selected='true'] {
   background: rgba(108, 142, 239, 0.15);
   color: var(--text-primary);
+}
+
+/* Con la pieza puesta, el boton elegido no pinta fondo propio. */
+html:not(.is-mobile) .subs-viewtoggle.con-pildora .subs-viewtoggle-btn[aria-selected='true'] {
+  background: transparent;
 }
 
 /* Icono del calendario en campos de fecha/hora: el nativo es negro y se pierde

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Transaction } from '../../types';
+import { estiloPildora, usePildora } from '../../hooks/usePildora';
 
 type TabValue = 'all' | 'income' | 'expense';
 
@@ -22,14 +23,16 @@ export function SegmentedControl({ value, onChange, transactions }: SegmentedCon
     expense: transactions.filter((t) => t.type === 'expense').length,
   }), [transactions]);
 
-  const activeIndex = tabs.findIndex((t) => t.value === value);
+  const { ref, caja } = usePildora<HTMLDivElement>(value);
 
   return (
-    <div className="txn-segmented" role="tablist" aria-label="Filtrar por tipo">
-      <div
-        className="txn-segmented-indicator"
-        style={{ transform: `translateX(${activeIndex * 100}%)` }}
-      />
+    <div
+      ref={ref}
+      className={`txn-segmented ${caja ? 'con-pildora' : ''}`}
+      role="tablist"
+      aria-label="Filtrar por tipo"
+    >
+      {caja && <span className="pildora txn-segmented-indicator" aria-hidden="true" style={estiloPildora(caja)} />}
       {tabs.map((tab) => (
         <button
           key={tab.value}

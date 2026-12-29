@@ -6,6 +6,7 @@ import { PaidBy, Transaction } from '../../types';
 import { toStableDateISO } from '../../utils/stableDate';
 import { useOwnerLabels } from '../../utils/ownerLabels';
 import { getMonedaBase, simboloDe } from '../../utils/fx';
+import { estiloPildora, usePildora } from '../../hooks/usePildora';
 
 interface MobileNewExpenseSheetProps {
   onClose: () => void;
@@ -42,6 +43,7 @@ export function MobileNewExpenseSheet({ onClose, onSave, onMoreOptions }: Mobile
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('food');
   const [paidBy, setPaidBy] = useState<PaidBy>('me');
+  const { ref: pagoRef, caja: cajaPago } = usePildora<HTMLDivElement>(paidBy);
   // Un gasto personal es de quien lo paga: sale de SU mesada, no de la casa.
   // Sin esto la hoja movil solo sabia quien pago, y ningun gasto apuntado desde
   // el telefono podia descontarse de una mesada.
@@ -131,12 +133,14 @@ export function MobileNewExpenseSheet({ onClose, onSave, onMoreOptions }: Mobile
             Quién pagó
           </div>
           <div
-            className="cl-segmented"
+            ref={pagoRef}
+            className={`cl-segmented ${cajaPago ? 'con-pildora' : ''}`}
             style={{
               '--cl-seg-total': personas.length,
               '--cl-seg-activo': personas.findIndex(p => p.id === paidBy),
             } as React.CSSProperties}
           >
+            {cajaPago && <span className="pildora" aria-hidden="true" style={estiloPildora(cajaPago)} />}
             {personas.map(p => (
               <button
                 key={p.id}

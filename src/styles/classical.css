@@ -1769,6 +1769,24 @@
   transition: color var(--cl-t-state) var(--cl-ease-press);
 }
 
+/* Pieza medida (usePildora): sigue al boton elegido tal como es. El ::before de
+   arriba mide siempre un tercio exacto, y con columnas desiguales (el texto de
+   «Calendario» o un nombre largo en «Quien pago» es mas ancho que un tercio)
+   quedaba corrido hasta 8px. Cuando la pieza existe, el ::before se retira; si
+   aun no se midio, sigue valiendo. Es absoluta, asi que no ocupa una celda de
+   la rejilla. Mismos tiempos que el ::before. */
+.is-mobile .cl-segmented.con-pildora::before {
+  content: none;
+}
+
+.is-mobile .cl-segmented > .pildora {
+  z-index: -1;
+  background: var(--color-accent-100);
+  transition: transform var(--cl-t-state) var(--cl-ease-enter),
+              width var(--cl-t-state) var(--cl-ease-enter),
+              height var(--cl-t-state) var(--cl-ease-enter);
+}
+
 /* El aviso salia a 24px del borde inferior: detras de la barra de pestanias.
    Se apoya justo encima de ella. Estuvo mas alto mientras el boton de
    registrar flotaba en esa esquina; ahora que vive en la barra ya no hay nada

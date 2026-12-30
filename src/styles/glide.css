@@ -38,11 +38,10 @@ html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters
   inset: -3.5%;
 }
 
+/* La pieza se desliza tambien con las animaciones del sistema apagadas, a
+   proposito: el recorrido es corto y asi se pidio. El hundido al pulsar si
+   respeta el ajuste. */
 @media (prefers-reduced-motion: reduce) {
-  .pildora {
-    transition: none;
-  }
-
   html:not(.is-mobile) :is(.txn-segmented-tab, .subs-viewtoggle-btn, .subs-filters .cl-chip):active {
     scale: none;
   }

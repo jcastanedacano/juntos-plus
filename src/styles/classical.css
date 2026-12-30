@@ -1824,6 +1824,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* Excepcion pedida: la pieza de los selectores sigue deslizando. */
+  .is-mobile .cl-segmented > .pildora {
+    transition-duration: var(--cl-t-state) !important;
+  }
+
+  .is-mobile .txn-segmented > .pildora {
+    transition-duration: var(--dur-glide) !important;
+  }
 }
 
 /* ── Pulido visual: tercera pasada ────────────────────────────────────────

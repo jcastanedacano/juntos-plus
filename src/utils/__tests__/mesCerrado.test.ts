@@ -60,15 +60,18 @@ describe('mes cerrado', () => {
     expect(inusual?.description).toContain('Llevas S/ 900 este mes');
   });
 
-  it('la grafica de un mes cerrado va del dia 1 al ultimo y no proyecta', () => {
-    const puntos = calculateCashflowForecast(movimientos, [], new Date(2026, 8, 15));
+  it('la grafica de un mes cerrado arranca en el saldo anterior y no proyecta', () => {
+    const conDiaUno = [...movimientos, gasto('2026-09-01', 500)];
+    const puntos = calculateCashflowForecast(conDiaUno, [], new Date(2026, 8, 15));
 
-    expect(puntos[0].date).toBe('2026-09-01');
+    expect(puntos[0].date).toBe('2026-08-31');
+    expect(puntos[1].date).toBe('2026-09-01');
     expect(puntos[puntos.length - 1].date).toBe('2026-09-30');
     expect(puntos.some(p => p.isForecast)).toBe(false);
-    expect(puntos.reduce((s, p) => s + p.dayNet, 0)).toBe(-900);
-    // Arranca arrastrando lo gastado en junio, julio y agosto.
+    expect(puntos.reduce((s, p) => s + p.dayNet, 0)).toBe(-1400);
+    // Arrastra lo gastado hasta agosto, y lo del dia 1 se ve como caida.
     expect(puntos[0].cumulative).toBe(-300);
+    expect(puntos[1].cumulative).toBe(-800);
   });
 
   it('la del mes en curso proyecta y no cuenta dos veces su primer dia', () => {

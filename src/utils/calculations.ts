@@ -747,6 +747,19 @@ export const calculateCashflowForecast = (
     .filter(t => parseDateOnly(t.date) < historyStart)
     .reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0);
 
+  // Un mes cerrado arranca en el saldo con que termino el anterior: sin ese
+  // punto, lo del dia 1 ya venia descontado y no se veia moverse.
+  if (mesPasado) {
+    result.push({
+      date: format(subDays(historyStart, 1), 'yyyy-MM-dd'),
+      actual: runningBalance,
+      forecast: null,
+      cumulative: runningBalance,
+      isForecast: false,
+      dayNet: 0,
+    });
+  }
+
   for (const day of historyDays) {
     const dayStr = format(day, 'yyyy-MM-dd');
     const dayTx = transactions.filter(t => t.date === dayStr);

@@ -1,5 +1,5 @@
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot } from 'recharts';
-import { CashflowDataPoint, formatCurrencyCompact } from '../utils/calculations';
+import { CashflowDataPoint, etiquetaEje, formatCurrencyCompact } from '../utils/calculations';
 import { Transaction } from '../types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -81,7 +81,11 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
         const label = topTx
           ? `${topTx.description || 'Gasto grande'} \u00B7 ${formatCurrencyCompact(topTx.amount, currency)}`
           : `Gasto grande \u00B7 ${formatCurrencyCompact(Math.abs(worstDay.dayNet), currency)}`;
-        return { date: worstDay.date, cumulative: worstDay.cumulative, label };
+        // La etiqueta no puede salirse del dibujo: junto a un borde crece hacia adentro.
+        const posicion = data.findIndex(d => d.date === worstDay.date) / Math.max(1, data.length - 1);
+        const anclaje: 'start' | 'middle' | 'end' =
+          posicion < 0.3 ? 'start' : posicion > 0.7 ? 'end' : 'middle';
+        return { date: worstDay.date, cumulative: worstDay.cumulative, label, anclaje };
       })()
     : null;
 
@@ -123,7 +127,7 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
 
       <div className="cashflow-chart">
         <ResponsiveContainer width="100%" height={240}>
-          <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 26, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="cashflowActual" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="var(--accent-green)" stopOpacity={0.2} />
@@ -146,11 +150,11 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
               tickLine={false}
             />
             <YAxis
-              tickFormatter={(v) => `${currencySymbol(currency)}${(v / 1000).toFixed(0)}k`}
+              tickFormatter={(v) => `${currencySymbol(currency)}${etiquetaEje(v)}`}
               tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              width={54}
+              width={62}
             />
 
             <Tooltip
@@ -194,14 +198,18 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
                 fill="var(--accent-red)"
                 stroke="var(--bg-card)"
                 strokeWidth={2}
-                label={{
-                  value: `⬇ ${dropAnnotation.label}`,
-                  fill: 'var(--accent-red)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  position: 'top',
-                  offset: 10,
-                }}
+                label={({ viewBox }: { viewBox: { x: number; y: number; width: number } }) => (
+                  <text
+                    x={viewBox.x + viewBox.width / 2}
+                    y={viewBox.y - 10}
+                    textAnchor={dropAnnotation.anclaje}
+                    fill="var(--accent-red)"
+                    fontSize={11}
+                    fontWeight={600}
+                  >
+                    {`⬇ ${dropAnnotation.label}`}
+                  </text>
+                )}
               />
             )}
 

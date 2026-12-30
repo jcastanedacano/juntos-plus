@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { esMesCerrado, calculateCashflowForecast } from '../calculations';
+import { esMesCerrado, calculateCashflowForecast, etiquetaEje } from '../calculations';
 import { generateInsights } from '../insights';
 import { Transaction, Budget } from '../../types';
 
@@ -79,5 +79,10 @@ describe('mes cerrado', () => {
     expect(puntos.filter(p => p.isForecast)).toHaveLength(60);
     // 100+100+100+900+100+100 hasta el 19 de noviembre, mas los 50 del dia 20.
     expect(puntos[0].cumulative).toBe(-1450);
+  });
+
+  it('el eje no repite etiquetas cuando el mes se movio poco', () => {
+    expect([-6400, -6200, -6000, -5800, -5600].map(etiquetaEje)).toEqual(['-6.4k', '-6.2k', '-6k', '-5.8k', '-5.6k']);
+    expect([0, 250, 20000].map(etiquetaEje)).toEqual(['0', '250', '20k']);
   });
 });

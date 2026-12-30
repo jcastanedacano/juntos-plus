@@ -704,6 +704,11 @@ export const calculateHealthScore = (
   };
 };
 
+/** Etiqueta de eje: miles con hasta dos decimales, para que un rango estrecho
+ *  no repita "-6k" en todas las marcas. */
+export const etiquetaEje = (valor: number): string =>
+  Math.abs(valor) < 1000 ? String(Math.round(valor)) : `${Math.round(valor / 10) / 100}k`;
+
 // ─── Cashflow Forecast ──────────────────────────────────────────────────
 
 export interface CashflowDataPoint {

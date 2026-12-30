@@ -723,8 +723,13 @@ export const calculateCashflowForecast = (
   recurring: RecurringTransaction[],
   currentMonth?: Date
 ): CashflowDataPoint[] => {
-  const today = currentMonth || new Date();
-  const historyStart = subDays(today, 30);
+  const hoy = new Date();
+  // Un mes cerrado se dibuja como fue, del dia 1 al ultimo y sin proyectar.
+  const mesPasado = currentMonth && esMesCerrado(currentMonth, hoy) ? currentMonth : null;
+  const today = mesPasado ? endOfMonth(mesPasado) : hoy;
+  // Desde el comienzo del dia: con la hora actual, lo del primer dia entraba en
+  // el saldo inicial y otra vez en su propio dia.
+  const historyStart = mesPasado ? startOfMonth(mesPasado) : startOfDay(subDays(hoy, 30));
   const forecastEnd = addDays(today, 60);
 
   // ── Historical daily net (last 30 days) ────────────────────────
@@ -752,6 +757,8 @@ export const calculateCashflowForecast = (
       dayNet,
     });
   }
+
+  if (mesPasado) return result;
 
   // ── Moving average for forecast base ───────────────────────────
   const windowSize = Math.min(14, dailyNets.length);

@@ -39,6 +39,11 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
     ? lastForecast.cumulative - currentBalance.cumulative
     : 0;
 
+  // Sin dias proyectados es un mes cerrado: se muestra solo lo ocurrido.
+  const cerrado = !lastForecast;
+  const balanceDelMes = data.reduce((sum, d) => sum + d.dayNet, 0);
+  const nombreDelMes = cerrado ? format(parseDateOnly(data[0].date), 'MMMM', { locale: es }) : '';
+
   // Format tick values
   const formatTick = (dateStr: string) => {
     try {
@@ -87,9 +92,22 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
     <div className="cashflow-card">
       <div className="cashflow-header">
         <div>
-          <h3 className="cashflow-title">Cashflow & Forecast</h3>
-          <p className="cashflow-subtitle">30 días + 60 días proyección</p>
+          <h3 className="cashflow-title">{cerrado ? 'Cashflow' : 'Cashflow & Forecast'}</h3>
+          <p className="cashflow-subtitle">
+            {cerrado ? `Cómo se movió el saldo en ${nombreDelMes}` : '30 días + 60 días proyección'}
+          </p>
         </div>
+        {cerrado && (
+          <div className="cashflow-projection">
+            <span className="cashflow-proj-label">Balance del mes</span>
+            <span
+              className="cashflow-proj-value"
+              style={{ color: balanceDelMes >= 0 ? 'var(--success)' : 'var(--danger)' }}
+            >
+              {balanceDelMes >= 0 ? '+' : ''}{formatValue(balanceDelMes)}
+            </span>
+          </div>
+        )}
         {lastForecast && (
           <div className="cashflow-projection">
             <span className="cashflow-proj-label">Proyección 60d</span>

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { esMesCerrado } from '../calculations';
+import { esMesCerrado, calculateCashflowForecast } from '../calculations';
 import { generateInsights } from '../insights';
 import { Transaction, Budget } from '../../types';
 
@@ -58,5 +58,26 @@ describe('mes cerrado', () => {
 
     const inusual = sugerencias.find(s => s.type === 'unusual_spending');
     expect(inusual?.description).toContain('Llevas S/ 900 este mes');
+  });
+
+  it('la grafica de un mes cerrado va del dia 1 al ultimo y no proyecta', () => {
+    const puntos = calculateCashflowForecast(movimientos, [], new Date(2026, 8, 15));
+
+    expect(puntos[0].date).toBe('2026-09-01');
+    expect(puntos[puntos.length - 1].date).toBe('2026-09-30');
+    expect(puntos.some(p => p.isForecast)).toBe(false);
+    expect(puntos.reduce((s, p) => s + p.dayNet, 0)).toBe(-900);
+    // Arranca arrastrando lo gastado en junio, julio y agosto.
+    expect(puntos[0].cumulative).toBe(-300);
+  });
+
+  it('la del mes en curso proyecta y no cuenta dos veces su primer dia', () => {
+    const conPrimerDia = [...movimientos, gasto('2026-11-20', 50)];
+    const puntos = calculateCashflowForecast(conPrimerDia, [], new Date(2026, 11, 20));
+
+    expect(puntos[0].date).toBe('2026-11-20');
+    expect(puntos.filter(p => p.isForecast)).toHaveLength(60);
+    // 100+100+100+900+100+100 hasta el 19 de noviembre, mas los 50 del dia 20.
+    expect(puntos[0].cumulative).toBe(-1450);
   });
 });

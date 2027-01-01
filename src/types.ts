@@ -395,6 +395,21 @@ export interface PrivacyLog {
   timestamp: string;
 }
 
+// ─── Cierre de mes ──────────────────────────────────────────────────────
+
+/** Lo que alguien escribe al cerrar un mes; los montos no se guardan. */
+export interface Cierre {
+  /** `yyyy-MM:me` | `yyyy-MM:partner` para una nota; `meta:yyyy-MM` para la meta de un mes. */
+  id: string;
+  mes: string;
+  autor?: 'me' | 'partner';
+  mejorar?: string;
+  /** Cuanto se quiere que quede en `mes`, en la moneda de `currency`. */
+  meta?: number;
+  currency?: CurrencyType;
+  actualizado: string;
+}
+
 // ─── Parser Registry Types ───────────────────────────────────────────────
 export interface BankParser {
   bankName: string;

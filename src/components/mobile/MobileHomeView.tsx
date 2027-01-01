@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { RecurringTransaction, Transaction, HogarConfig } from '../../types';
+import { RecurringTransaction, Transaction, HogarConfig, Cierre } from '../../types';
+import { CierreCard } from '../CierreMes';
 import { MesadaCard } from '../dashboard/MesadaCard';
 import { formatCurrency } from '../../utils/calculations';
 import { useFxRates, projectToBase, projectRecurringToBase } from '../../utils/fx';
@@ -29,6 +30,8 @@ interface MobileHomeViewProps {
   onImport?: () => void;
   hogarConfig?: HogarConfig;
   onSaveHogarConfig?: (parcial: HogarConfig) => void;
+  cierres?: Cierre[];
+  onAbrirCierre?: (mes: string) => void;
 }
 
 /**
@@ -63,7 +66,7 @@ const SECCIONES: { id: HomeSection; label: string }[] = [
 export function MobileHomeView({
   transactions, recurring, currency, section, onSectionChange,
   onGoSubscriptions, onAssignAuthors, onNavigate, onImport,
-  hogarConfig = {}, onSaveHogarConfig,
+  hogarConfig = {}, onSaveHogarConfig, cierres = [], onAbrirCierre,
 }: MobileHomeViewProps) {
   // El handoff pide explicitamente que esto NO se persista: al reabrir la app
   // las cifras se ven.
@@ -131,6 +134,15 @@ export function MobileHomeView({
         ))}
       </div>
 
+      {/* El cierre pendiente va arriba; una vez escrito, los propositos bajan
+          al final de la seccion. */}
+      {section === 'resumen' && onAbrirCierre && (
+        <CierreCard
+          variante="movil" solo="cerrar"
+          cierres={cierres} transacciones={transactionsBase}
+          moneda={currency} formato={money} onAbrir={onAbrirCierre}
+        />
+      )}
       {section === 'resumen' && (
         <Resumen
           transactions={transactionsBase}
@@ -140,6 +152,13 @@ export function MobileHomeView({
           oculto={oculto}
           onImport={onImport}
           onVerFijos={() => onSectionChange('fijos')}
+        />
+      )}
+      {section === 'resumen' && onAbrirCierre && (
+        <CierreCard
+          variante="movil" solo="propositos"
+          cierres={cierres} transacciones={transactionsBase}
+          moneda={currency} formato={money} onAbrir={onAbrirCierre}
         />
       )}
       {section === 'fijos' && (

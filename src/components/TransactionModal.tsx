@@ -18,6 +18,8 @@ interface TransactionModalProps {
   editingTransaction?: Transaction | null;
   /** If set, immediately open the receipt/camera section */
   openReceiptMode?: boolean;
+  /** Con que tipo y fecha empieza un movimiento nuevo. */
+  inicial?: { type: TransactionType; date: string };
 }
 
 type OcrState = 'idle' | 'processing' | 'done' | 'error';
@@ -27,12 +29,13 @@ export const TransactionModal = ({
   onSave,
   editingTransaction,
   openReceiptMode = false,
+  inicial,
 }: TransactionModalProps) => {
-  const [type, setType]           = useState<TransactionType>(editingTransaction?.type || 'expense');
+  const [type, setType]           = useState<TransactionType>(editingTransaction?.type || inicial?.type || 'expense');
   const [amount, setAmount]       = useState(editingTransaction?.amount.toString() || '');
   const [category, setCategory]   = useState(editingTransaction?.category || '');
   const [description, setDescription] = useState(editingTransaction?.description || '');
-  const [date, setDate]           = useState(editingTransaction?.date || new Date().toISOString().split('T')[0]);
+  const [date, setDate]           = useState(editingTransaction?.date || inicial?.date || new Date().toISOString().split('T')[0]);
   const [currency, setCurrency]   = useState<CurrencyType>(editingTransaction?.currency || getMonedaBase() as CurrencyType);
   const [receiptImageUrl, setReceiptImageUrl] = useState<string | undefined>(editingTransaction?.receiptImageUrl);
   const [owner, setOwner]         = useState<Owner>(editingTransaction?.owner || getMyOwnerRole());

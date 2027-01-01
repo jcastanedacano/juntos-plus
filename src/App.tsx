@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
 import './App.css';
 import { useIsAuthenticated } from '@azure/msal-react';
-import { Transaction, SavingsGoal, Budget, RecurringTransaction, Account, DetectedSubscription, CreditStatementHistoryEntry, Investment, HogarConfig, Debt } from './types';
-import { getFxRates, refreshFxRates, fijarMonedaBase, useFxRates, projectRecurringToBase, projectSubscriptionsToBase } from './utils/fx';
+import { Transaction, SavingsGoal, Budget, RecurringTransaction, Account, DetectedSubscription, CreditStatementHistoryEntry, Investment, HogarConfig, Debt, Cierre } from './types';
+import { getFxRates, refreshFxRates, fijarMonedaBase, useFxRates, projectRecurringToBase, projectSubscriptionsToBase, projectToBase } from './utils/fx';
 import { gastoRecurrenteMensual, aplicarMetaEmergencia, nuevoFondoEmergencia, esFondoEmergencia } from './utils/fondoEmergencia';
 import { getMyOwnerRole } from './utils/userIdentity';
 import { storageAPI as storage } from './utils/storage';
@@ -49,6 +49,7 @@ const SavingsGoals = lazy(() => import('./components/SavingsGoals').then(m => ({
 const Budgets = lazy(() => import('./components/Budgets').then(m => ({ default: m.Budgets })));
 const RecurringTransactions = lazy(() => import('./components/RecurringTransactions').then(m => ({ default: m.RecurringTransactions })));
 // Removed: SubscriptionsView and SavingsCenterView (info lives in Dashboard)
+const CierreModal = lazy(() => import('./components/CierreMes').then(m => ({ default: m.CierreModal })));
 const ImportWizard = lazy(() => import('./components/import/ImportWizard').then(m => ({ default: m.ImportWizard })));
 const YearRecap = lazy(() => import('./components/YearRecap').then(m => ({ default: m.YearRecap })));
 const CreditCardView = lazy(() => import('./components/CreditCardView').then(m => ({ default: m.CreditCardView })));
@@ -150,6 +151,10 @@ function App() {
   const [dismissedSubscriptions, setDismissedSubscriptions] = useState<string[]>([]);
   const [hogarConfig, setHogarConfig] = useState<HogarConfig>({});
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [cierres, setCierres] = useState<Cierre[]>([]);
+  const [mesDeCierre, setMesDeCierre] = useState<string | null>(null);
+  // Tipo y fecha con los que abrir un movimiento nuevo (el ingreso que falta al cerrar).
+  const [movimientoInicial, setMovimientoInicial] = useState<{ type: 'income'; date: string } | undefined>();
   // La seccion de Inicio sobrevive a ir a Movimientos y volver, por eso vive
   // aca y no dentro de la vista.
   const [homeSection, setHomeSection] = useState<HomeSection>('resumen');
@@ -215,6 +220,9 @@ function App() {
       setShowBudgetModal(false);
       setShowRecurringModal(false);
       setShowImportWizard(false);
+      setMovimientoInicial(undefined);
+      // Escape cierra de uno en uno: primero el movimiento que este encima.
+      if (!showModal) setMesDeCierre(null);
     }
   });
 
@@ -231,6 +239,7 @@ function App() {
         loadedDismissed,
         loadedHogarConfig,
         loadedDebts,
+        loadedCierres,
       ] = await Promise.all([
         storage.getTransactions(),
         storage.getCurrency(),
@@ -242,12 +251,14 @@ function App() {
         storage.getDismissedSubscriptions(),
         storage.getHogarConfig(),
         storage.getDebts(),
+        storage.getCierres(),
       ]);
 
       setInvestments(loadedInvestments || []);
       setDismissedSubscriptions(loadedDismissed || []);
       setHogarConfig(loadedHogarConfig || {});
       setDebts(loadedDebts || []);
+      setCierres(loadedCierres || []);
 
       const goalsWithDefaults = loadedGoals.map((goal: SavingsGoal) => ({
         ...goal,
@@ -1190,6 +1201,26 @@ function App() {
     });
   };
 
+  const handleSaveCierres = async (cambios: Cierre[]): Promise<boolean> => {
+    try {
+      setCierres(await storage.guardarCierres(cambios));
+      addToast({ type: 'success', message: 'Cierre guardado', duration: 2500 });
+      return true;
+    } catch {
+      addToast({ type: 'error', message: 'No se pudo guardar el cierre. Lo que escribiste sigue aquí.' });
+      return false;
+    }
+  };
+
+  const handleRegistrarIngresoDe = (mes: string) => {
+    const [anio, m] = mes.split('-').map(Number);
+    const ultimoDia = new Date(anio, m, 0).getDate();
+    setEditingTransaction(null);
+    setOpenReceiptMode(false);
+    setMovimientoInicial({ type: 'income', date: `${mes}-${String(ultimoDia).padStart(2, '0')}` });
+    setShowModal(true);
+  };
+
   // Los ajustes se guardan por claves sueltas: el servidor las fusiona, asi
   // que lo que cambia una persona no borra lo que puso la otra.
   const handleSaveHogarConfig = (parcial: HogarConfig) => {
@@ -1265,6 +1296,7 @@ function App() {
     () => gastoRecurrenteMensual(projectRecurringToBase(recurring, fxRates)),
     [recurring, fxRates]
   );
+  const transaccionesBase = useMemo(() => projectToBase(transactions, fxRates), [transactions, fxRates]);
   // Con su moneda de origen conservada y los importes en la del hogar.
   const detectedSubscriptions = useMemo(
     () => projectSubscriptionsToBase(detectedSubscriptionsRaw, fxRates),
@@ -1305,6 +1337,8 @@ function App() {
           onImport={handleImportBcpPdf}
           hogarConfig={hogarConfig}
           onSaveHogarConfig={handleSaveHogarConfig}
+          cierres={cierres}
+          onAbrirCierre={setMesDeCierre}
         />
       )}
 
@@ -1323,6 +1357,8 @@ function App() {
           selectedMonth={selectedMonth}
           budgets={budgets}
           onRefresh={loadData}
+          cierres={cierres}
+          onAbrirCierre={setMesDeCierre}
           onAddAccount={() => { setEditingAccount(null); setShowAccountModal(true); }}
           onEditAccount={(account) => { setEditingAccount(account); setShowAccountModal(true); }}
           onQuickReconcile={() => setShowQuickReconcile(true)}
@@ -1740,16 +1776,37 @@ function App() {
           </>
         )}
 
+        {/* Antes que el modal de movimientos, para que «Registrar ingreso»
+            se abra encima y el cierre siga debajo. */}
+        {mesDeCierre && (
+          <Suspense fallback={null}>
+            <CierreModal
+              key={mesDeCierre}
+              mes={mesDeCierre}
+              cierres={cierres}
+              transacciones={transaccionesBase}
+              moneda={currency}
+              hayPareja={(hogar?.miembros.length ?? 0) > 1}
+              onGuardar={handleSaveCierres}
+              onRegistrarIngreso={handleRegistrarIngresoDe}
+              onCambiarMes={setMesDeCierre}
+              onClose={() => setMesDeCierre(null)}
+            />
+          </Suspense>
+        )}
+
         {showModal && (
           <TransactionModal
             onClose={() => {
               setShowModal(false);
               setEditingTransaction(null);
               setOpenReceiptMode(false);
+              setMovimientoInicial(undefined);
             }}
             onSave={handleAddTransaction}
             editingTransaction={editingTransaction}
             openReceiptMode={openReceiptMode}
+            inicial={movimientoInicial}
           />
         )}
 

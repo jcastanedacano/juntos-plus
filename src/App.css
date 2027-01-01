@@ -14,6 +14,7 @@
 @import './styles/mobile-sheets.css';
 @import './styles/classical.css';
 @import './styles/glide.css';
+@import './styles/cierre.css';
 
 /* ===== Login Portal ===== */
 .login-page {

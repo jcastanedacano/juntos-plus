@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Transaction, SavingsGoal, Statistics, Account, RecurringTransaction, Budget, HogarConfig } from '../types';
+import { Transaction, SavingsGoal, Statistics, Account, RecurringTransaction, Budget, HogarConfig, Cierre } from '../types';
 import { useFxRates, projectToBase, projectRecurringToBase, projectBudgetsToBase, projectGoalsToBase } from '../utils/fx';
 import {
   MonthlyPlan,
@@ -24,6 +24,7 @@ import { MesadaCard } from './dashboard/MesadaCard';
 import { GoalsStrip } from './dashboard/GoalsStrip';
 import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { WalletSection } from './WalletSection';
+import { CierreCard } from './CierreMes';
 
 interface DashboardProps {
   stats: Statistics;
@@ -45,6 +46,8 @@ interface DashboardProps {
   onAdjustBalance?: (accountId: string, newBalance: number) => void;
   onQuickReconcile?: () => void;
   onCreateGoal?: () => void;
+  cierres?: Cierre[];
+  onAbrirCierre?: (mes: string) => void;
 }
 
 export function Dashboard({
@@ -67,6 +70,8 @@ export function Dashboard({
   onAdjustBalance,
   onQuickReconcile,
   onCreateGoal,
+  cierres = [],
+  onAbrirCierre,
 }: DashboardProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -172,6 +177,18 @@ export function Dashboard({
           allTransactions={transactions}
         />
       </div>
+
+      {/* ═══ Row 1.25: Cierre de mes ═══ */}
+      {onAbrirCierre && (
+        <CierreCard
+          className="dash-col-12"
+          cierres={cierres}
+          transacciones={txnsBase}
+          moneda={currency}
+          mesVisto={selectedMonth}
+          onAbrir={onAbrirCierre}
+        />
+      )}
 
       {/* ═══ Row 1.5: Wallet / Accounts ═══ */}
       <div className="dash-col-12">

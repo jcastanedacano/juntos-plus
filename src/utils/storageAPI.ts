@@ -1,4 +1,4 @@
-import { Transaction, Account, Budget, User, SavingsGoal, Investment, RecurringTransaction, AutoSave, HogarConfig, Debt } from '../types';
+import { Transaction, Account, Budget, User, SavingsGoal, Investment, RecurringTransaction, AutoSave, HogarConfig, Debt, Cierre } from '../types';
 import { tokenOpcional } from '../auth/getToken';
 
 const API_URL = 'http://localhost:3007/api';
@@ -39,6 +39,8 @@ interface AppData {
   hogarConfig?: HogarConfig;
   /** Deudas que no son la tarjeta; ausente en hogares anteriores a este campo. */
   debts?: Debt[];
+  /** Cierres de mes; ausente en hogares anteriores a este campo. */
+  cierres?: Cierre[];
 }
 
 let cachedData: AppData | null = null;
@@ -245,6 +247,32 @@ export const storageAPI = {
 
   saveDebts: async (debts: Debt[]): Promise<void> => {
     await saveToServer('debts', debts);
+  },
+
+  getCierres: async (): Promise<Cierre[]> => {
+    const data = await fetchAllData();
+    return data.cierres || [];
+  },
+
+  /**
+   * Manda SOLO lo que cambio: el servidor lo une con lo guardado y devuelve el
+   * conjunto, que incluye lo que haya escrito la otra persona.
+   */
+  guardarCierres: async (cambios: Cierre[]): Promise<Cierre[]> => {
+    const token = await tokenOpcional();
+    const response = await fetch(`${getAPIUrl()}/data/cierres`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(cambios),
+      credentials: 'include',
+    });
+    if (!response.ok) throw new Error(`Failed to save cierres: ${response.status}`);
+    const guardados = (await response.json()).data as Cierre[];
+    if (cachedData) cachedData.cierres = guardados;
+    return guardados;
   },
 
   getHogarConfig: async (): Promise<HogarConfig> => {

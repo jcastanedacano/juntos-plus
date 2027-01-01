@@ -1,0 +1,115 @@
+/* ── Cierre de mes ─────────────────────────────────────────────────── */
+
+.cierre-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cierre-card-texto {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.cierre-card-texto > svg { flex: none; margin-top: 2px; }
+.cierre-card-texto > div { min-width: 0; }
+
+.cierre-notas {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.cierre-notas li + li { margin-top: 4px; }
+
+/* En el movil la tarjeta va en columna y necesita su propio aire. */
+.is-mobile .cierre-card { margin-top: 16px; }
+.is-mobile .cierre-card .cierre-card-texto { flex-basis: 100%; }
+
+.cierre-meses {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.cierre-meses button,
+.cierre-aviso button {
+  min-height: 32px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+.cierre-pregunta {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.cierre-pregunta h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.cierre-monto {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.cierre-monto--rojo { color: var(--rec-danger, #ef4444); }
+.cierre-detalle {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.cierre-aviso {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-amber, #f59e0b);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.cierre-mayores {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.cierre-mayores li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.cierre-mayores li span:last-child { font-variant-numeric: tabular-nums; }
+
+.cierre-cuenta {
+  margin-top: 2px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.cierre-pareja { margin-top: 10px; }
+.cierre-pareja p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.cierre-meta { padding-top: 14px; }

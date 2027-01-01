@@ -853,6 +853,10 @@ const EMPTY_DATA = {
   autosave: [],
   // Deudas que no son la tarjeta: prestamos, vehiculo, un familiar...
   debts: [],
+  // Cierres de mes: lo que cada persona escribe y la meta de ahorro. No entra
+  // en LISTAS_FUSIONABLES: el cierre es del hogar, y quien se une traeria
+  // notas a nombre de «yo» que en el nuevo hogar son de otra persona.
+  cierres: [],
   // Ids de lo que el usuario marco como "no es suscripcion".
   dismissedSubscriptions: [],
   // Ajustes del hogar que no son una lista: la tasa de retiro para la
@@ -869,6 +873,37 @@ const EMPTY_DATA = {
 function fusionarAjustes(actual, nuevo) {
   const plano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   return { ...(plano(actual) ? actual : {}), ...(plano(nuevo) ? nuevo : {}) };
+}
+
+const ID_DE_CIERRE = /^(\d{4}-\d{2}):(me|partner)$|^meta:(\d{4}-\d{2})$/;
+const LIMITE_MEJORA = 280;
+
+/**
+ * Une los cierres que llegan con los guardados. Cada persona manda solo lo
+ * suyo, asi que nada se borra: lo que llega reemplaza al de su mismo id y el
+ * resto se queda. Con `rol`, ademas, nadie escribe la nota de la otra persona.
+ * Lo que no tenga la forma esperada se descarta.
+ */
+function fusionarCierres(actuales, nuevos, rol) {
+  const porId = new Map((Array.isArray(actuales) ? actuales : []).map(c => [c.id, c]));
+  for (const c of Array.isArray(nuevos) ? nuevos : []) {
+    const partes = c && typeof c.id === 'string' ? ID_DE_CIERRE.exec(c.id) : null;
+    if (!partes) continue;
+    const [, mesDeNota, autor, mesDeMeta] = partes;
+    const limpio = { id: c.id, mes: mesDeNota || mesDeMeta, actualizado: new Date().toISOString() };
+    if (autor) {
+      if (rol && autor !== rol) continue;
+      if (typeof c.mejorar !== 'string') continue;
+      limpio.autor = autor;
+      limpio.mejorar = c.mejorar.trim().slice(0, LIMITE_MEJORA);
+    } else {
+      if (typeof c.meta !== 'number' || !Number.isFinite(c.meta) || c.meta < 0) continue;
+      limpio.meta = c.meta;
+      if (MONEDAS.includes(c.currency)) limpio.currency = c.currency;
+    }
+    porId.set(limpio.id, limpio);
+  }
+  return [...porId.values()];
 }
 
 // Alta de hogar. Quien llega sin uno --siempre alguien del tenant externo--
@@ -986,7 +1021,7 @@ app.post('/api/hogar/invitacion/rechazar', async (req, res) => {
  * Es la unica limitacion real, y el cliente la explica antes de pedir
  * confirmacion.
  */
-const COLECCIONES_CON_MONEDA = ['transactions', 'budgets', 'goals', 'recurring', 'debts'];
+const COLECCIONES_CON_MONEDA = ['transactions', 'budgets', 'goals', 'recurring', 'debts', 'cierres'];
 
 async function cambiarMonedaHogar(hogarId, monedaCruda) {
   const nueva = String(monedaCruda || '').trim().toUpperCase();
@@ -1139,6 +1174,12 @@ app.post('/api/data/:collection', enTurno(async (req, res) => {
     // guarda el suyo desde su dispositivo --la tasa de retiro, su mesada--, y
     // con «gana el ultimo» el guardado de una borraria el de la otra.
     if (collection === 'hogarConfig') newData = fusionarAjustes(allData.hogarConfig, newData);
+    // Igual con los cierres de mes: se unen por id, y cada quien escribe solo
+    // su nota.
+    if (collection === 'cierres') {
+      const rol = rolDe(await leerHogares(), req.hogarId, req.user);
+      newData = fusionarCierres(allData.cierres, newData, rol);
+    }
 
     allData[collection] = newData;
 
@@ -1626,7 +1667,7 @@ module.exports = {
   migrarAHogares, hogarDe, crearHogar,
   invitar, invitacionesPara, aceptarInvitacion, rechazarInvitacion, MONEDAS,
   fusionarDatos, consolidar, miembrosDe, nombradosDe,
-  cambiarMonedaHogar, COLECCIONES_CON_MONEDA, rolDe, fusionarAjustes, app,
+  cambiarMonedaHogar, COLECCIONES_CON_MONEDA, rolDe, fusionarAjustes, fusionarCierres, app,
 };
 
 // Start server

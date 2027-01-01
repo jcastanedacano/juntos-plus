@@ -405,7 +405,7 @@ async function consolidar(origenId, destinoId) {
   const unido = fusionarDatos(destino, origen);
   const respaldo = path.join(HOGARES_DIR, destinoId, `antes-de-fusionar-${Date.now()}.json`);
   await fs.writeFile(respaldo, JSON.stringify(destino, null, 2));
-  await fs.writeFile(archivoDestino, JSON.stringify(unido, null, 2));
+  await escribirArchivo(archivoDestino, JSON.stringify(unido, null, 2));
 
   try {
     const escrito = JSON.parse(await fs.readFile(archivoDestino, 'utf8'));
@@ -422,7 +422,7 @@ async function consolidar(origenId, destinoId) {
     console.log(`[hogares] fusion verificada: ${destinoId} recibe ${fusionadas} transacciones de ${origenId}`);
     return { fusionadas };
   } catch (err) {
-    await fs.writeFile(archivoDestino, JSON.stringify(destino, null, 2));
+    await escribirArchivo(archivoDestino, JSON.stringify(destino, null, 2));
     console.error('[hogares] fusion abortada, el hogar anfitrion queda como estaba:', err.message);
     return { error: 'fusion_fallida' };
   }
@@ -678,6 +678,32 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '50mb' }));
 
+// ─── Escritura de data.json ─────────────────────────────────────────
+// Se escribe a un temporal y se renombra, para que nadie lea el archivo a
+// medias ni un corte lo deje truncado.
+async function escribirArchivo(destino, texto) {
+  const tmp = `${destino}.tmp`;
+  await fs.writeFile(tmp, texto);
+  try {
+    await fs.rename(tmp, destino);
+  } catch {
+    // En un disco compartido el renombrado puede fallar si algo tiene el
+    // archivo abierto; entonces se escribe encima.
+    await fs.writeFile(destino, texto);
+    await fs.rm(tmp, { force: true });
+  }
+}
+
+// Las peticiones que tocan data.json van de una en una. Cada guardado lee el
+// archivo, cambia su parte y lo escribe entero: dos a la vez (un ingreso que
+// ademas mueve su recurrente) se pisaban y se perdia uno.
+let turno = Promise.resolve();
+const enTurno = manejador => (req, res) => {
+  const mio = turno.then(() => manejador(req, res));
+  turno = mio.catch(() => {});
+  return mio;
+};
+
 // Logging middleware para debug
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} - ${req.method} ${req.url} from ${req.ip}`);
@@ -923,7 +949,7 @@ app.post('/api/hogar/invitacion', async (req, res) => {
   }
 });
 
-app.post('/api/hogar/invitacion/aceptar', async (req, res) => {
+app.post('/api/hogar/invitacion/aceptar', enTurno(async (req, res) => {
   try {
     const r = await aceptarInvitacion(req, req.body && req.body.hogarId);
     if (r.error) return res.status(ESTADO_INVITACION[r.error] || 400).json({ codigo: r.error });
@@ -932,7 +958,7 @@ app.post('/api/hogar/invitacion/aceptar', async (req, res) => {
     console.error('[hogares] fusion fallida:', err.message);
     res.status(500).json({ error: 'No se pudo unir al hogar' });
   }
-});
+}));
 
 app.post('/api/hogar/invitacion/rechazar', async (req, res) => {
   try {
@@ -992,7 +1018,7 @@ async function cambiarMonedaHogar(hogarId, monedaCruda) {
   }
   data.currency = nueva;
 
-  await fs.writeFile(archivo, JSON.stringify(data, null, 2));
+  await escribirArchivo(archivo, JSON.stringify(data, null, 2));
 
   // Releer y comprobar antes de dar el cambio por bueno, igual que la
   // migracion: un disco lleno o un corte a mitad de escritura dejan un
@@ -1014,7 +1040,7 @@ async function cambiarMonedaHogar(hogarId, monedaCruda) {
   return { moneda: nueva, marcados, cambio: true };
 }
 
-app.post('/api/hogar/moneda', async (req, res) => {
+app.post('/api/hogar/moneda', enTurno(async (req, res) => {
   try {
     if (!(await conHogar(req, res))) return;
     const r = await cambiarMonedaHogar(req.hogarId, req.body && req.body.moneda);
@@ -1028,7 +1054,7 @@ app.post('/api/hogar/moneda', async (req, res) => {
     console.error('[hogares] cambio de moneda fallido:', err.message);
     res.status(500).json({ error: 'No se pudo cambiar la moneda' });
   }
-});
+}));
 
 // Cuestionario de alineacion: vive en su propio archivo por hogar, y lo de la
 // otra persona no sale de aqui hasta que las dos han respondido.
@@ -1037,7 +1063,7 @@ montarRutasCuestionario(app, { conHogar, leerHogares, miembrosDe, claveDeUsuario
 // Decidir juntos: votos ciegos, mismo patron y mismo motivo que el cuestionario.
 montarRutasDecisiones(app, { conHogar, leerHogares, miembrosDe, claveDeUsuario, archivoDeHogar });
 
-app.get('/api/data', async (req, res) => {
+app.get('/api/data', enTurno(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (!(await conHogar(req, res))) return;
@@ -1046,10 +1072,10 @@ app.get('/api/data', async (req, res) => {
   } catch (error) {
     // Fresh-install / persistent-volume-not-yet-populated → return empty
     // shell so the UI doesn't blow up with a 500. The next save creates
-    // the file. Same for parse errors on a corrupt file: we surface the
-    // shell rather than a hard error.
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) {
-      console.warn(`[api/data] ${error.code || 'parse_error'} on ${req.archivo}; returning empty shell`);
+    // the file. Solo cuando NO existe: un archivo que no se puede leer se
+    // deja como esta, porque sustituirlo por el vacio borraria los datos.
+    if (error.code === 'ENOENT') {
+      console.warn(`[api/data] ENOENT on ${req.archivo}; returning empty shell`);
       // Best-effort: seed the file so future reads succeed.
       try {
         await fs.mkdir(path.dirname(req.archivo), { recursive: true });
@@ -1062,7 +1088,7 @@ app.get('/api/data', async (req, res) => {
     console.error('Error reading data:', error);
     res.status(500).json({ error: 'Error reading data', code: error.code });
   }
-});
+}));
 
 // Lightweight version check — polled by clients every few minutes so a
 // second device can detect "someone else saved" without re-downloading
@@ -1091,7 +1117,7 @@ app.get('/api/backup', async (req, res) => {
 });
 
 // Update specific collection
-app.post('/api/data/:collection', async (req, res) => {
+app.post('/api/data/:collection', enTurno(async (req, res) => {
   try {
     if (!(await conHogar(req, res))) return;
     const { collection } = req.params;
@@ -1116,7 +1142,7 @@ app.post('/api/data/:collection', async (req, res) => {
 
     allData[collection] = newData;
 
-    await fs.writeFile(req.archivo, JSON.stringify(allData, null, 2));
+    await escribirArchivo(req.archivo, JSON.stringify(allData, null, 2));
     const meta = await bumpVersion(req.hogarId);
     res.json({ success: true, data: allData[collection], version: meta.version });
   } catch (error) {
@@ -1125,7 +1151,7 @@ app.post('/api/data/:collection', async (req, res) => {
     console.error('Body:', req.body);
     res.status(500).json({ error: 'Error updating data' });
   }
-});
+}));
 
 // ─── Smart category assignment based on merchant patterns ───
 const CATEGORY_PATTERNS = [
@@ -1165,7 +1191,7 @@ function smartCategorize(description) {
 }
 
 // ─── BCP Email Sync endpoint ───
-app.post('/api/sync-bcp', async (req, res) => {
+app.post('/api/sync-bcp', enTurno(async (req, res) => {
   try {
     if (!(await conHogar(req, res))) return;
     const { transactions: newTxs } = req.body;
@@ -1230,29 +1256,29 @@ app.post('/api/sync-bcp', async (req, res) => {
       }
     }
 
-    await fs.writeFile(req.archivo, JSON.stringify(data, null, 2));
+    await escribirArchivo(req.archivo, JSON.stringify(data, null, 2));
     const meta = await bumpVersion(req.hogarId);
     res.json({ success: true, imported, skipped, total: data.transactions.length, version: meta.version });
   } catch (error) {
     console.error('Error syncing BCP:', error);
     res.status(500).json({ error: 'Error syncing BCP data' });
   }
-});
+}));
 
 // Update all data at once
-app.post('/api/data', async (req, res) => {
+app.post('/api/data', enTurno(async (req, res) => {
   try {
     if (!(await conHogar(req, res))) return;
     const newData = scrubUserPasswords(req.body);
     await dailyBackup(req.hogarId);
-    await fs.writeFile(req.archivo, JSON.stringify(newData, null, 2));
+    await escribirArchivo(req.archivo, JSON.stringify(newData, null, 2));
     const meta = await bumpVersion(req.hogarId);
     res.json({ success: true, version: meta.version });
   } catch (error) {
     console.error('Error updating data:', error);
     res.status(500).json({ error: 'Error updating data' });
   }
-});
+}));
 
 
 // --- Notificaciones push -------------------------------------------------
@@ -1600,7 +1626,7 @@ module.exports = {
   migrarAHogares, hogarDe, crearHogar,
   invitar, invitacionesPara, aceptarInvitacion, rechazarInvitacion, MONEDAS,
   fusionarDatos, consolidar, miembrosDe, nombradosDe,
-  cambiarMonedaHogar, COLECCIONES_CON_MONEDA, rolDe, fusionarAjustes,
+  cambiarMonedaHogar, COLECCIONES_CON_MONEDA, rolDe, fusionarAjustes, app,
 };
 
 // Start server

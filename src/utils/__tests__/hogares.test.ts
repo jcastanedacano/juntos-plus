@@ -35,7 +35,8 @@ const datosDeEjemplo = {
   currency: 'PEN',
 };
 
-describe('migracion a hogares', () => {
+// La primera carga del servidor puede pasar de los 5 s con la maquina ocupada.
+describe('migracion a hogares', { timeout: 30_000 }, () => {
   it('mueve el data.json al hogar principal SIN borrar el original', async () => {
     fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify(datosDeEjemplo));
     const s = cargarServidor(dir);

@@ -135,7 +135,7 @@ export function SubscriptionCalendar({ subscriptions, currency, onSelectSubscrip
                   {daysUntil === 0 ? 'Hoy' : daysUntil === 1 ? 'Mañana' : `En ${daysUntil}d`}
                 </span>
               </div>
-              <span className="sub-cal-list-amount">-{s}{charge.amount.toLocaleString(localeActual(), { minimumFractionDigits: 2 })}</span>
+              <span className="sub-cal-list-amount">-{s}{charge.amount.toLocaleString(localeActual(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </button>
           );
         })}

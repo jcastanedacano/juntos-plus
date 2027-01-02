@@ -1,6 +1,7 @@
 import { Transaction, RecurringTransaction, Budget, FinancialInsight } from '../types';
 import { startOfMonth, endOfMonth, isWithinInterval, subMonths, differenceInDays, format, getDaysInMonth } from 'date-fns';
 import { toMonthlyAmount } from './recurringCalculations';
+import { getCategoryById } from './categoryHelpers';
 import { parseDateOnly } from './stableDate';
 import { DisponibleRealBreakdown, esMesCerrado } from './calculations';
 
@@ -21,6 +22,9 @@ function getCategoryAverage(transactions: Transaction[], category: string, curre
   }
   return total / months;
 }
+
+/** El nombre que la persona ve en el resto de la app; `category` es el id. */
+const nombreDe = (categoria: string) => getCategoryById(categoria)?.name || categoria;
 
 export function generateInsights(
   transactions: Transaction[],
@@ -69,7 +73,7 @@ export function generateInsights(
       insights.push({
         id: `insight_${++id}`,
         type: 'unusual_spending',
-        title: `Gasto inusual en ${category}`,
+        title: `Gasto inusual en ${nombreDe(category)}`,
         description: `${cerrado ? 'Gastaste' : 'Llevas'} S/ ${amount.toFixed(0)} ${cerrado ? 'ese' : 'este'} mes, un ${percent}% más que tu promedio de S/ ${avg.toFixed(0)}.`,
         severity: percent > 50 ? 'danger' : 'warning',
         value: amount - avg,
@@ -185,7 +189,7 @@ export function generateInsights(
         insights.push({
           id: `insight_${++id}`,
           type: 'trend_alert',
-          title: `Tendencia creciente: ${category}`,
+          title: `Tendencia creciente: ${nombreDe(category)}`,
           description: cerrado
             ? `Esta categoría creció ${growthRate}% en los 3 meses hasta ese mes.`
             : `Esta categoría ha crecido ${growthRate}% en los últimos 3 meses.`,

@@ -332,7 +332,7 @@ function UpcomingList({ subscriptions, currency }: { subscriptions: DetectedSubs
                 </div>
               </div>
               <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--danger)', whiteSpace: 'nowrap' }}>
-                -{s}{charge.amount.toLocaleString(localeActual(), { minimumFractionDigits: 2 })}
+                -{s}{charge.amount.toLocaleString(localeActual(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
           );

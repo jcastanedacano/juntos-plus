@@ -41,7 +41,7 @@ export function IndependenciaCard({ resultado: r, currency, onChangeTasa }: Inde
                 fontSize: '0.78rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums',
                 border: '1px solid var(--border-color)',
                 background: r.tasa === t ? 'var(--accent-green)' : 'transparent',
-                color: r.tasa === t ? '#0b1a14' : 'var(--text-muted)',
+                color: r.tasa === t ? 'var(--sobre-acento, #0b1a14)' : 'var(--text-muted)',
               }}
             >
               {pct(t, 1)}

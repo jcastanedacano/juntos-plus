@@ -135,7 +135,7 @@ export function DeudasCard({
                   fontSize: '0.8rem', fontWeight: 600,
                   border: '1px solid var(--border-color)',
                   background: estrategia === e.id ? 'var(--accent-green)' : 'transparent',
-                  color: estrategia === e.id ? '#0b1a14' : 'var(--text-muted)',
+                  color: estrategia === e.id ? 'var(--sobre-acento, #0b1a14)' : 'var(--text-muted)',
                 }}
               >
                 {e.nombre}

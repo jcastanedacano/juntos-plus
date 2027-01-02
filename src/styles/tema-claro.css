@@ -1,0 +1,132 @@
+/* Tema claro del escritorio
+   ==========================
+   La misma paleta del celular (classical.css): crema, tinta y ocre. El ocre es
+   trazo, texto o tinte suave; los rellenos fuertes van en tinta.
+
+   Se activa con data-tema="claro" en <html>, que solo pone el escritorio. Se
+   redefinen los tokens, asi que todo lo que ya usa var(--...) cambia solo. */
+
+:root[data-tema='claro'] {
+  color-scheme: light;
+
+  --bg-base: #f1efee;
+  --bg-surface: #fbfafa;
+  --bg-card: #fdfcfc;
+  --bg-elevated: #f7f4f3;
+  --bg-hover: #efeae8;
+
+  --border: color-mix(in srgb, #201f1d 12%, transparent);
+  --border-hover: color-mix(in srgb, #201f1d 24%, transparent);
+  --border-active: color-mix(in srgb, #201f1d 30%, transparent);
+  --ring: rgba(32, 31, 29, 0.08);
+
+  --text-primary: #201f1d;
+  --text-secondary: #524f4e;
+  --text-muted: #625f5f;
+  --text-inverse: #fdfcfc;
+
+  /* En el celular el acento principal es el ocre 700: aqui igual. */
+  --accent-green: #7d5411;
+  --accent-green-light: #a06f24;
+  --accent-green-dark: #5a3b0a;
+  --accent-green-soft: rgba(182, 130, 53, 0.14);
+  --accent-blue: #3f5a8a;
+  --accent-blue-light: #55719f;
+  --accent-blue-soft: rgba(63, 90, 138, 0.12);
+  --accent-pink: #8c2f73;
+  --accent-pink-light: #a4478b;
+  --accent-pink-soft: rgba(140, 47, 115, 0.12);
+  --accent-amber: #8a5300;
+  --accent-amber-light: #a36400;
+  --accent-amber-soft: rgba(182, 130, 53, 0.16);
+  --accent-red: #a02a37;
+  --accent-red-light: #b8404d;
+  --accent-red-soft: rgba(160, 42, 55, 0.1);
+  --accent-primary: #7d5411;
+
+  --success: #1a6b52;
+  --success-bg: rgba(26, 107, 82, 0.1);
+  --success-border: rgba(26, 107, 82, 0.28);
+  --danger: #a02a37;
+  --danger-bg: rgba(160, 42, 55, 0.08);
+  --danger-border: rgba(160, 42, 55, 0.28);
+  --warning: #8a5300;
+  --warning-bg: rgba(182, 130, 53, 0.14);
+  --warning-border: rgba(182, 130, 53, 0.35);
+  --info: #3f5a8a;
+  --info-bg: rgba(63, 90, 138, 0.1);
+  --info-border: rgba(63, 90, 138, 0.28);
+
+  --shadow-sm: 0 1px 2px rgba(45, 43, 43, 0.1);
+  --shadow-md: 0 3px 12px rgba(45, 43, 43, 0.12);
+  --shadow-lg: 0 10px 30px rgba(45, 43, 43, 0.16);
+  --shadow-xl: 0 16px 44px rgba(45, 43, 43, 0.2);
+  --shadow-glow-green: 0 0 0 3px rgba(182, 130, 53, 0.22);
+  --shadow-glow-blue: 0 0 0 3px rgba(63, 90, 138, 0.18);
+  --shadow-glow-pink: 0 0 0 3px rgba(140, 47, 115, 0.18);
+
+  /* Transacciones, Recurrentes y Metas declaran su propia familia; las de
+     Recurrentes y Metas apuntan en buena parte a la de Transacciones. */
+  --txn-bg-base: #f1efee;
+  --txn-bg-card: #fdfcfc;
+  --txn-bg-panel: #f7f4f3;
+  --txn-border: color-mix(in srgb, #201f1d 12%, transparent);
+  --txn-text-primary: #201f1d;
+  --txn-text-secondary: #524f4e;
+  --txn-text-muted: #625f5f;
+  --txn-success: #1a6b52;
+  --txn-positive: #1a6b52;
+  --txn-danger: #a02a37;
+  --txn-negative: #a02a37;
+  --txn-info: #3f5a8a;
+  --txn-recurring: #6b3fa0;
+  --goal-warning: #8a5300;
+  --rec-badge-bg: rgba(63, 90, 138, 0.12);
+  --rec-badge-text: #3f5a8a;
+  --rec-increase-bg: rgba(160, 42, 55, 0.1);
+  --rec-increase-text: #a02a37;
+
+  /* Texto encima de un relleno de acento. */
+  --sobre-acento: #fdfcfc;
+
+  /* Colores que unos componentes escribian a mano. */
+  --rgb-ingreso: 26, 107, 82;
+  --grafico-principal: #7d5411;
+
+  /* Los velos blancos de bordes y realces pasan a velos de tinta. */
+  --velo: 32, 31, 29;
+
+  /* Tablero nuevo */
+  --esc-carril: #e9e5e3;
+  --esc-serie-1: #7d5411;
+  --esc-serie-2: #b68235;
+  --esc-serie-3: #e1ad66;
+  --esc-serie-4: #2d2b2b;
+  --esc-serie-5: #7d7979;
+  --esc-serie-6: #bab6b6;
+  --esc-saldo-fondo: #2d2b2b;
+  --esc-saldo-texto: #f8f4f4;
+  --esc-saldo-suave: #c9c4c3;
+  --esc-saldo-acento: #facb8d;
+  --esc-fuerte-fondo: #2d2b2b;
+  --esc-fuerte-texto: #f8f4f4;
+}
+
+/* La cifra grande va en la serif del celular. */
+:root[data-tema='claro'] .esc-saldo-monto {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 3.25rem;
+  line-height: 1;
+}
+:root[data-tema='claro'] .esc-saldo-monto small { font-size: 1.75rem; }
+
+/* Lo que tenia el color escrito a mano en vez de un token. */
+:root[data-tema='claro'] .sidebar-brand-mark { color: #fdfcfc; }
+:root[data-tema='claro'] .sidebar-nav-item.active { background: var(--accent-green-soft); }
+:root[data-tema='claro'] .sidebar-version-sep { color: var(--text-muted); }
+/* El color de la cuenta lo elige la persona y va en linea; el tinte de fondo se
+   conserva y las iniciales pasan a tinta para que se lean. */
+:root[data-tema='claro'] .acc-icon { color: var(--text-primary) !important; }
+:root[data-tema='claro'] .top-spending-rank { color: var(--text-primary) !important; }
+:root[data-tema='claro'] .subs-item-meta span { color: var(--text-secondary) !important; }
+:root[data-tema='claro'] .txn-amount-sign { opacity: 1; }

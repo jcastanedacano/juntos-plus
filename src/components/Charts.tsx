@@ -62,7 +62,7 @@ export const Charts = ({ stats, compact = false }: ChartsProps) => {
           <p style={{ margin: 0, fontWeight: 600, color: 'var(--text-primary)', marginBottom: '10px', fontSize: '0.8125rem' }}>
             {label}
           </p>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '8px' }}>
+          <div style={{ borderTop: '1px solid rgba(var(--velo, 255, 255, 255), 0.08)', paddingTop: '8px' }}>
             {payload.map((entry: any, index: number) => (
               <p key={index} style={{
                 margin: '5px 0',
@@ -121,13 +121,13 @@ export const Charts = ({ stats, compact = false }: ChartsProps) => {
     return (
       <ResponsiveContainer width="100%" height={200}>
         <BarChart data={trendData} barGap={4}>
-          <CartesianGrid strokeDasharray="none" stroke="rgba(255,255,255,0.06)" vertical={false} />
+          <CartesianGrid strokeDasharray="none" stroke="rgba(var(--velo, 255, 255, 255), 0.06)" vertical={false} />
           <XAxis
             dataKey="date"
             stroke="var(--text-muted)"
             fontSize={11}
             tickLine={false}
-            axisLine={{ stroke: 'rgba(255,255,255,0.06)' }}
+            axisLine={{ stroke: 'rgba(var(--velo, 255, 255, 255), 0.06)' }}
           />
           <YAxis
             stroke="var(--text-muted)"
@@ -136,7 +136,7 @@ export const Charts = ({ stats, compact = false }: ChartsProps) => {
             axisLine={false}
             tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(var(--velo, 255, 255, 255), 0.04)' }} />
           <Bar
             dataKey="ingresos"
             name="Ingresos"
@@ -208,13 +208,13 @@ export const Charts = ({ stats, compact = false }: ChartsProps) => {
           </h3>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={trendData} barGap={4}>
-              <CartesianGrid strokeDasharray="none" stroke="rgba(255,255,255,0.06)" vertical={false} />
+              <CartesianGrid strokeDasharray="none" stroke="rgba(var(--velo, 255, 255, 255), 0.06)" vertical={false} />
               <XAxis
                 dataKey="date"
                 stroke="var(--text-muted)"
                 fontSize={12}
                 tickLine={false}
-                axisLine={{ stroke: 'rgba(255,255,255,0.06)' }}
+                axisLine={{ stroke: 'rgba(var(--velo, 255, 255, 255), 0.06)' }}
               />
               <YAxis
                 stroke="var(--text-muted)"
@@ -223,7 +223,7 @@ export const Charts = ({ stats, compact = false }: ChartsProps) => {
                 axisLine={false}
                 tickFormatter={(value) => `${simboloDe(getMonedaBase())}${(value / 1000).toFixed(0)}k`}
               />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(var(--velo, 255, 255, 255), 0.04)' }} />
               <Legend
                 wrapperStyle={{ paddingTop: '20px' }}
                 formatter={(value) => <span style={{ color: 'var(--text-secondary)' }}>{value}</span>}

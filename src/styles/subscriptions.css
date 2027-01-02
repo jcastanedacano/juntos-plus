@@ -285,7 +285,7 @@
 .app-layout:not(.is-mobile) .sub-action:hover {
   border-color: var(--accent-blue);
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--velo, 255, 255, 255), 0.03);
 }
 
 .app-layout:not(.is-mobile) .sub-action:focus-visible {

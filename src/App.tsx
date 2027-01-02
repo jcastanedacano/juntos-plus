@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
 import './App.css';
 import { useIsAuthenticated } from '@azure/msal-react';
-import { Transaction, SavingsGoal, Budget, RecurringTransaction, Account, DetectedSubscription, CreditStatementHistoryEntry, Investment, HogarConfig, Debt, Cierre } from './types';
+import { Transaction, SavingsGoal, Budget, RecurringTransaction, Account, DetectedSubscription, CreditStatementHistoryEntry, Investment, HogarConfig, Debt, Cierre, TransactionType } from './types';
 import { getFxRates, refreshFxRates, fijarMonedaBase, useFxRates, projectRecurringToBase, projectSubscriptionsToBase, projectToBase } from './utils/fx';
 import { gastoRecurrenteMensual, aplicarMetaEmergencia, nuevoFondoEmergencia, esFondoEmergencia } from './utils/fondoEmergencia';
 import { getMyOwnerRole } from './utils/userIdentity';
@@ -10,7 +10,7 @@ import { getLastLoadError } from './utils/storageAPI';
 import { reconnectInteractive } from './auth/getToken';
 import { findMatchingRecurring, advanceOnePeriod, applyEarlyPaymentMatchesBulk, reconcileUnlinkedTransactions } from './utils/matchRecurring';
 import { routeExistingTransactions } from './utils/accountRouter';
-import { calculateStatistics, calculateMonthlyPlan, calculatePreviousMonthStats, formatCurrency, MonthlyPlan } from './utils/calculations';
+import { calculateMonthlyPlan, formatCurrency, MonthlyPlan } from './utils/calculations';
 import { getNextCharge } from './utils/recurringCalculations';
 import { collectSubscriptions } from './utils/subscriptionDetector';
 import { toStableDateISO } from './utils/stableDate';
@@ -31,12 +31,13 @@ import { consultarHogar, EstadoHogar } from './utils/hogar';
 import { useToast } from './components/ui/Toast';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useIsMobile } from './hooks/useIsMobile';
+import { useTema } from './hooks/useTema';
 import { AppShellMobile } from './components/mobile/AppShellMobile';
 import { CategoryManager } from './components/settings/CategoryManager';
 import { NotificationSettings } from './components/settings/NotificationSettings';
 import type { HomeSection } from './components/mobile/MobileHomeView';
 import { OwnerLabelsModal } from './components/settings/OwnerLabelsModal';
-import { isSameMonth } from 'date-fns';
+import { format, isSameMonth } from 'date-fns';
 import { localeActual } from './utils/fxTasas';
 import { simboloDe, getMonedaBase } from './utils/fxTasas';
 
@@ -154,7 +155,7 @@ function App() {
   const [cierres, setCierres] = useState<Cierre[]>([]);
   const [mesDeCierre, setMesDeCierre] = useState<string | null>(null);
   // Tipo y fecha con los que abrir un movimiento nuevo (el ingreso que falta al cerrar).
-  const [movimientoInicial, setMovimientoInicial] = useState<{ type: 'income'; date: string } | undefined>();
+  const [movimientoInicial, setMovimientoInicial] = useState<{ type: TransactionType; date: string } | undefined>();
   // La seccion de Inicio sobrevive a ir a Movimientos y volver, por eso vive
   // aca y no dentro de la vista.
   const [homeSection, setHomeSection] = useState<HomeSection>('resumen');
@@ -1281,14 +1282,6 @@ function App() {
   };
 
   // Memoize expensive calculations
-  const stats = useMemo(
-    () => calculateStatistics(transactions, selectedMonth),
-    [transactions, selectedMonth]
-  );
-  const previousStats = useMemo(
-    () => calculatePreviousMonthStats(transactions, selectedMonth),
-    [transactions, selectedMonth]
-  );
   // El objetivo del fondo de emergencia sale de los gastos recurrentes, y se
   // calcula aqui, una vez, para que todo lo que lee las metas vea la misma cifra.
   const fxRates = useFxRates();
@@ -1318,6 +1311,7 @@ function App() {
   };
 
   const isMobile = useIsMobile();
+  const { tema, alternar: alternarTema } = useTema(!isMobile);
 
   // Shared view content rendered by both desktop and mobile shells
   const viewContent = (
@@ -1344,8 +1338,24 @@ function App() {
 
       {currentView === 'dashboard' && !isMobile && (
         <Dashboard
-          stats={stats}
-          previousStats={previousStats}
+          onNavigate={setCurrentView}
+          onNuevoMovimiento={tipo => {
+            setEditingTransaction(null);
+            setOpenReceiptMode(false);
+            setMovimientoInicial({ type: tipo, date: format(new Date(), 'yyyy-MM-dd') });
+            setShowModal(true);
+          }}
+          onRegistrarGasto={movimiento => {
+            if (!handleAddTransaction(movimiento)) {
+              addToast({
+                type: 'success',
+                message: `Gasto de ${formatCurrency(movimiento.amount, currency)} registrado`,
+                duration: 2500,
+              });
+            }
+          }}
+          onEditarMovimiento={handleEditTransaction}
+          onNuevaMeta={() => { setEditingGoal(null); setShowGoalModal(true); }}
           transactions={transactions}
           goals={goalsView}
           accounts={accounts}
@@ -1439,7 +1449,6 @@ function App() {
               },
             });
           }}
-          onCreateGoal={() => { setEditingGoal(null); setShowGoalModal(true); }}
         />
       )}
 
@@ -1757,6 +1766,8 @@ function App() {
                 isCurrentMonth={isCurrentMonth}
                 onResetToCurrentMonth={handleResetToCurrentMonth}
                 onMobileMenuOpen={() => setMobileMenuOpen(true)}
+                tema={tema}
+                onToggleTema={alternarTema}
               />
 
               <main className="container">

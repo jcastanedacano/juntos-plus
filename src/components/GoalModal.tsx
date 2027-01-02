@@ -145,7 +145,7 @@ export const GoalModal = ({ onClose, onSave, editingGoal }: GoalModalProps) => {
                         fontSize: '0.8rem', fontWeight: 600,
                         border: '1px solid var(--border-color)',
                         background: meses === m ? 'var(--accent-green)' : 'transparent',
-                        color: meses === m ? '#0b1a14' : 'var(--text-muted)',
+                        color: meses === m ? 'var(--sobre-acento, #0b1a14)' : 'var(--text-muted)',
                       }}
                     >
                       {m} meses

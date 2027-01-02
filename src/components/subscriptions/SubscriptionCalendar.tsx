@@ -4,6 +4,7 @@ import { es } from 'date-fns/locale';
 import { DetectedSubscription } from '../../types';
 import { getUpcomingChargesIn30Days, UpcomingCharge } from '../../utils/subscriptionDetector';
 import { localeActual } from '../../utils/fxTasas';
+import { parseDateOnly } from '../../utils/stableDate';
 
 interface SubscriptionCalendarProps {
   subscriptions: DetectedSubscription[];
@@ -116,7 +117,7 @@ export function SubscriptionCalendar({ subscriptions, currency, onSelectSubscrip
       <div className="sub-cal-list">
         <h4 className="sub-cal-list-title">Orden cronológico</h4>
         {charges.map((charge, i) => {
-          const date = new Date(charge.date);
+          const date = parseDateOnly(charge.date);
           const daysUntil = Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
           return (
             <button

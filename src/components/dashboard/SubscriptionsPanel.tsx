@@ -1,52 +1,16 @@
 import { useState, useMemo } from 'react';
 import { CreditCard, ChevronDown, ChevronUp, Check, EyeOff, Ban, List, AlertTriangle, Calendar, TrendingUp } from 'lucide-react';
 import { Transaction, DetectedSubscription, RecurringTransaction } from '../../types';
-import { detectSubscriptions, getSubscriptionStats } from '../../utils/subscriptionDetector';
+import { collectSubscriptions, getSubscriptionStats } from '../../utils/subscriptionDetector';
 import { formatCurrency, formatCurrencyCompact } from '../../utils/calculations';
 import { useFxRates, projectSubscriptionsToBase } from '../../utils/fx';
-import { addMonths, addWeeks, addYears } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
-import { sigueVigente } from '../../utils/recurringCalculations';
 
 interface SubscriptionsPanelProps {
   transactions: Transaction[];
   recurring?: RecurringTransaction[];
   currency: string;
   selectedMonth?: Date;
-}
-
-function recurringToSubscription(r: RecurringTransaction): DetectedSubscription {
-  const freqMap: Record<string, 'weekly' | 'monthly' | 'quarterly' | 'yearly'> = {
-    daily: 'weekly', weekly: 'weekly', monthly: 'monthly', yearly: 'yearly',
-  };
-  const nextDate = () => {
-    const base = new Date(r.nextDate);
-    switch (r.frequency) {
-      case 'weekly': return addWeeks(base, 1);
-      case 'yearly': return addYears(base, 1);
-      default: return addMonths(base, 1);
-    }
-  };
-  return {
-    id: `recurring-${r.id}`,
-    merchantName: r.description,
-    normalizedName: r.description,
-    category: r.category,
-    estimatedAmount: r.amount,
-    frequency: freqMap[r.frequency] || 'monthly',
-    confidence: 'high',
-    confidenceScore: 100,
-    lastChargeDate: r.nextDate,
-    nextExpectedDate: nextDate().toISOString(),
-    totalLast12Months: r.amount * (r.frequency === 'yearly' ? 1 : r.frequency === 'weekly' ? 52 : 12),
-    chargeCount: 0,
-    transactionIds: [],
-    alerts: [],
-    isConfirmed: true,
-    isDismissed: !sigueVigente(r),
-    // Sin esto un cobro en dolares se mostraba como soles sin convertir.
-    ...(r.currency ? { currency: r.currency } : {}),
-  };
 }
 
 type SubStatus = 'all' | 'active' | 'dismissed';
@@ -76,17 +40,12 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
   const [showTransactions, setShowTransactions] = useState<string | null>(null);
 
   const fxRates = useFxRates();
-  const detected = useMemo(() => {
-    const autoDetected = detectSubscriptions(transactions);
-    const fromRecurring = recurring
-      .filter(r => r.type === 'expense')
-      .map(recurringToSubscription);
-    // Merge: recurring first, then auto-detected (avoid duplicates by name)
-    const names = new Set(fromRecurring.map(s => s.normalizedName.toLowerCase()));
-    const uniqueAuto = autoDetected.filter(s => !names.has(s.normalizedName.toLowerCase()));
-    // Importes en la moneda del hogar; lo cobrado en origen queda en `original`.
-    return projectSubscriptionsToBase([...fromRecurring, ...uniqueAuto], fxRates);
-  }, [transactions, recurring, fxRates]);
+  // La misma lista que la vista Suscripciones, con los importes en la moneda
+  // del hogar; lo cobrado en origen queda en `original`.
+  const detected = useMemo(
+    () => projectSubscriptionsToBase(collectSubscriptions(transactions, recurring), fxRates),
+    [transactions, recurring, fxRates]
+  );
 
   // Apply local state overrides
   const subs = useMemo(() => detected.map(s => ({
@@ -244,11 +203,11 @@ export function SubscriptionsPanel({ transactions, recurring = [], currency, sel
                     <div className="subs-detail-grid">
                       <div className="subs-detail-item">
                         <Calendar size={12} />
-                        <span>Último cobro: {new Date(sub.lastChargeDate).toLocaleDateString('es-PE')}</span>
+                        <span>Último cobro: {parseDateOnly(sub.lastChargeDate).toLocaleDateString('es-PE')}</span>
                       </div>
                       <div className="subs-detail-item">
                         <Calendar size={12} />
-                        <span>Próximo est.: {new Date(sub.nextExpectedDate).toLocaleDateString('es-PE')}</span>
+                        <span>Próximo est.: {parseDateOnly(sub.nextExpectedDate).toLocaleDateString('es-PE')}</span>
                       </div>
                       <div className="subs-detail-item">
                         <TrendingUp size={12} />

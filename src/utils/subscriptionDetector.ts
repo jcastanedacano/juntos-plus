@@ -138,14 +138,14 @@ function detectMissingChargeAlert(
   frequency: DetectedFrequency
 ): SubscriptionAlert | null {
   const today = new Date();
-  const nextDate = new Date(nextExpectedDate);
+  const nextDate = parseDateOnly(nextExpectedDate);
   const graceDays = frequency === 'yearly' ? 14 : frequency === 'quarterly' ? 10 : 6;
 
   const daysPastDue = differenceInDays(today, nextDate);
   if (daysPastDue > graceDays) {
     return {
       type: 'missing_charge',
-      message: `Cobro esperado hace ${daysPastDue} días (${new Date(nextExpectedDate).toLocaleDateString('es-PE')}), no detectado`,
+      message: `Cobro esperado hace ${daysPastDue} días (${nextDate.toLocaleDateString('es-PE')}), no detectado`,
       severity: 'warning',
       date: nextExpectedDate,
     };

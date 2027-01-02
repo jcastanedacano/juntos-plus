@@ -121,7 +121,7 @@ export const RecurringHeader = ({
             <Calendar size={14} />
             <span>
               Próximo cobro: <strong>{nextCharge.item.description}</strong>
-              {' '}en {nextCharge.days === 0 ? 'hoy' : `${nextCharge.days}d`}
+              {' '}{nextCharge.days === 0 ? 'hoy' : `en ${nextCharge.days}d`}
               {' '}({formatCurrency(nextCharge.item.amount, nextCharge.item.currency || currency)})
             </span>
           </div>

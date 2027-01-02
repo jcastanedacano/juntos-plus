@@ -1,5 +1,6 @@
 import { RecurringTransaction } from '../types';
-import { addDays, addWeeks, addMonths, addYears, subMonths, startOfMonth, endOfMonth, isWithinInterval, differenceInDays, format } from 'date-fns';
+import { addDays, addWeeks, addMonths, addYears, subMonths, startOfMonth, endOfMonth, isWithinInterval, differenceInCalendarDays, startOfDay, format } from 'date-fns';
+import { parseDateOnly, toDateInputValue } from './stableDate';
 
 /**
  * Convert any recurring amount to its monthly equivalent.
@@ -31,12 +32,25 @@ export function alternarPausa(r: RecurringTransaction): RecurringTransaction {
 }
 
 /**
+ * El dia del calendario en que toca cobrar. `nextDate` guarda un dia, no un
+ * instante: comparado con la hora, el de hoy se daba por pasado desde las 7:00
+ * en Lima.
+ */
+const diaDeCobro = (r: RecurringTransaction): Date =>
+  parseDateOnly(toDateInputValue(r.nextDate) || r.nextDate);
+
+/** El cobro quedo atras: de ayer para antes. El de hoy todavia no. */
+export function cobroVencido(r: RecurringTransaction, hoy: Date = new Date()): boolean {
+  return diaDeCobro(r) < startOfDay(hoy);
+}
+
+/**
  * Get the next charge date from today (or from a reference date).
  */
 export function getNextCharge(r: RecurringTransaction, from?: Date): Date {
-  let next = new Date(r.nextDate);
-  const ref = from || new Date();
-  while (next < ref) {
+  let next = diaDeCobro(r);
+  const desde = startOfDay(from || new Date());
+  while (next < desde) {
     switch (r.frequency) {
       case 'daily': next = addDays(next, 1); break;
       case 'weekly': next = addWeeks(next, 1); break;
@@ -285,5 +299,5 @@ export function generateChargeHistory(r: RecurringTransaction, count: number = 1
  */
 export function daysUntilNextCharge(r: RecurringTransaction): number {
   const next = getNextCharge(r);
-  return Math.max(0, differenceInDays(next, new Date()));
+  return Math.max(0, differenceInCalendarDays(next, new Date()));
 }

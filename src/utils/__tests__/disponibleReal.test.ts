@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calculateDisponibleReal } from '../calculations';
-import { calcularResumenMes } from '../homeMobile';
+import { calculateDisponibleReal, calculateRule503020 } from '../calculations';
+import { calcularResumenMes, resumenFijos } from '../homeMobile';
 import { generateInsights } from '../insights';
 import { advanceOnePeriod, findMatchingRecurring } from '../matchRecurring';
 import { aplicarMetaEmergencia, gastoRecurrenteMensual } from '../fondoEmergencia';
@@ -185,5 +185,40 @@ describe('fijos pagados antes o despues de su fecha', () => {
     const gastado = d.fijosPagados + d.variableEjecutado;
     const comprometido = d.comprometido - d.fijosPagados + d.ahorroMetas;
     expect(gastado + comprometido + d.disponibleAjustado).toBe(d.totalIngresos);
+  });
+});
+
+describe('pestana Fijos y tarjeta 50/30/20', () => {
+  const recurring = [sueldo, alquiler, rec('Luz', 'expense', 200, '2027-01-12')];
+  const goals = [meta(3500, 1450, '2027-06-30')];
+  const sueldoAnotado = ingreso('2027-01-01', 4200);
+  const regla = (lista: RecurringTransaction[], tx: Transaction[]) =>
+    calculateRule503020(lista, [], goals, tx, HOY, HOY);
+
+  it('un fijo pagado antes sigue en la lista del celular', () => {
+    const antes = resumenFijos(recurring);
+    const r = registrar(recurring, gasto('2027-01-02', 1800, { description: 'Alquiler', category: 'home' }));
+    const despues = resumenFijos(r.recurring);
+    expect(despues.fijos.map(f => f.r.id)).toEqual(antes.fijos.map(f => f.r.id));
+    expect(despues.total).toBe(antes.total);
+    expect(despues.pct).toBe(antes.pct);
+  });
+
+  it('el fijo pausado a mano sale de la lista', () => {
+    const [sueldo, ...gastos] = recurring;
+    const pausados = [sueldo, ...gastos.map(g => ({ ...g, isActive: false }))];
+    expect(resumenFijos(pausados).fijos).toEqual([]);
+  });
+
+  it('50/30/20 no cuenta dos veces un sueldo anotado a mano', () => {
+    expect(regla(recurring, [sueldoAnotado]).totalIncome).toBe(8400);
+  });
+
+  it('50/30/20 no cambia al pagar un fijo antes de su fecha', () => {
+    const antes = regla(recurring, []);
+    const r = registrar(recurring, gasto('2027-01-02', 1800, { description: 'Alquiler', category: 'home' }));
+    const despues = regla(r.recurring, [r.tx]);
+    expect(despues.comprometido.amount).toBe(antes.comprometido.amount);
+    expect(despues.totalIncome).toBe(antes.totalIncome);
   });
 });

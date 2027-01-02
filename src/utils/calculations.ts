@@ -413,36 +413,16 @@ export const calculateRule503020 = (
   budgets: Budget[],
   goals: SavingsGoal[],
   transactions: Transaction[],
-  selectedMonth?: Date
+  selectedMonth?: Date,
+  today: Date = new Date()
 ): Rule503020Result => {
-  const ref = selectedMonth || new Date();
-  const monthStart = startOfMonth(ref);
-  const monthEnd = endOfMonth(ref);
-  const today = new Date();
-
-  const toMonthly = (amount: number, frequency: string) => {
-    if (frequency === 'weekly') return amount * 4.33;
-    if (frequency === 'yearly') return amount / 12;
-    if (frequency === 'daily') return amount * 30;
-    return amount;
-  };
-
-  const activeRecurring = recurring.filter(r => r.isActive);
-
-  const recurringIncome = activeRecurring
-    .filter(r => r.type === 'income')
-    .reduce((s, r) => s + toMonthly(r.amount, r.frequency), 0);
-
-  const thisMonthTx = transactions.filter(t => {
-    const d = parseDateOnly(t.date);
-    return isWithinInterval(d, { start: monthStart, end: monthEnd });
-  });
-
-  const extraIncome = thisMonthTx
-    .filter(t => t.type === 'income' && !t.sourceRecurringId)
-    .reduce((s, t) => s + t.amount, 0);
-
-  const totalIncome = recurringIncome + extraIncome;
+  // Ingresos, fijos y metas son los de la cifra de Libre: asi un sueldo anotado
+  // a mano no cuenta dos veces y un fijo pagado antes no desaparece.
+  const {
+    totalIngresos: totalIncome,
+    comprometido: comprometidoAmount,
+    ahorroMetas: ahorroAmount,
+  } = calculateDisponibleReal(recurring, goals, transactions, selectedMonth, today);
 
   if (totalIncome === 0) {
     const empty = (target: number): Rule503020Segment => ({
@@ -456,20 +436,11 @@ export const calculateRule503020 = (
     };
   }
 
-  const comprometidoAmount = activeRecurring
-    .filter(r => r.type === 'expense')
-    .reduce((s, r) => s + toMonthly(r.amount, r.frequency), 0);
-
-  const variableAmount = budgets.reduce((s, b) => s + toMonthly(b.amount, b.period), 0);
-
-  const ahorroAmount = goals
-    .filter(g => g.isActive)
-    .reduce((sum, g) => {
-      const remaining = g.targetAmount - g.currentAmount;
-      if (remaining <= 0) return sum;
-      const monthsRemaining = Math.max(1, differenceInMonths(new Date(g.deadline), today));
-      return sum + remaining / monthsRemaining;
-    }, 0);
+  const variableAmount = budgets.reduce((s, b) => {
+    if (b.period === 'weekly') return s + b.amount * 4.33;
+    if (b.period === 'yearly') return s + b.amount / 12;
+    return s + b.amount;
+  }, 0);
 
   const pct = (v: number) => Math.round((v / totalIncome) * 100);
 

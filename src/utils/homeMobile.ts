@@ -1,5 +1,6 @@
 import { PaidBy, RecurringTransaction, SavingsGoal, Transaction } from '../types';
 import { calculateDisponibleReal } from './calculations';
+import { sigueVigente } from './recurringCalculations';
 import { parseDateOnly } from './stableDate';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -21,6 +22,23 @@ export function toMonthly(r: RecurringTransaction): number {
     case 'yearly': return r.amount / 12;
     default: return r.amount;
   }
+}
+
+/**
+ * La pestana Fijos. Un fijo pagado antes de su fecha queda en pausa hasta la
+ * siguiente y sigue en la lista; solo sale el que se pauso a mano.
+ */
+export function resumenFijos(recurring: RecurringTransaction[]) {
+  const vigentes = recurring.filter(sigueVigente);
+  const fijos = vigentes
+    .filter(r => r.type === 'expense')
+    .map(r => ({ r, mensual: toMonthly(r) }))
+    .sort((a, b) => b.mensual - a.mensual);
+  const total = fijos.reduce((s, f) => s + f.mensual, 0);
+  const ingreso = vigentes
+    .filter(r => r.type === 'income')
+    .reduce((s, r) => s + toMonthly(r), 0);
+  return { fijos, total, pct: ingreso > 0 ? Math.round((total / ingreso) * 100) : null };
 }
 
 export interface ResumenMes {

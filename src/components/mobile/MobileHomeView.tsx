@@ -10,7 +10,7 @@ import { useFxRates, projectToBase, projectRecurringToBase, projectGoalsToBase }
 import { parseDateOnly } from '../../utils/stableDate';
 import {
   calcularResumenMes, gastoPorDia, mayoresDelMes,
-  pendientesDeAsignar, repartoPorPersona, toMonthly, ocultar, nombreCategoria,
+  pendientesDeAsignar, repartoPorPersona, resumenFijos, ocultar, nombreCategoria,
   serieRitmo,
 } from '../../utils/homeMobile';
 import { useOwnerLabels } from '../../utils/ownerLabels';
@@ -386,18 +386,7 @@ function Fijos({
   money: (n: number) => string;
   onGoSubscriptions: () => void;
 }) {
-  const fijos = useMemo(
-    () => recurring
-      .filter(r => r.isActive && r.type === 'expense')
-      .map(r => ({ r, mensual: toMonthly(r) }))
-      .sort((a, b) => b.mensual - a.mensual),
-    [recurring]
-  );
-  const total = fijos.reduce((s, f) => s + f.mensual, 0);
-  const ingreso = recurring
-    .filter(r => r.isActive && r.type === 'income')
-    .reduce((s, r) => s + toMonthly(r), 0);
-  const pct = ingreso > 0 ? Math.round((total / ingreso) * 100) : 0;
+  const { fijos, total, pct } = useMemo(() => resumenFijos(recurring), [recurring]);
 
   const subs = fijos.filter(f => f.r.category === 'subscriptions');
   const totalSubs = subs.reduce((s, f) => s + f.mensual, 0);
@@ -409,7 +398,7 @@ function Fijos({
           <div className="cl-kicker">{fijos.length} gastos fijos</div>
           <div className="cl-amount is-m" style={{ marginTop: 4 }}>{money(total)}</div>
         </div>
-        {ingreso > 0 && <div className="cl-meta">{pct}% del ingreso</div>}
+        {pct !== null && <div className="cl-meta">{pct}% del ingreso</div>}
       </div>
 
       {fijos.length === 0 ? (

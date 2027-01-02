@@ -1,7 +1,7 @@
 import { useReducer, useMemo, useCallback, useState } from 'react';
 import { RecurringTransaction, RecurringFilter, RecurringQuickFilter, RecurringPeriod, RecurringSortBy, RecurringSortDir } from '../types';
 import { getCategoryById } from '../utils/categoryHelpers';
-import { toMonthlyAmount, daysUntilNextCharge, getPriceChangePercentage } from '../utils/recurringCalculations';
+import { toMonthlyAmount, daysUntilNextCharge, getPriceChangePercentage, sigueVigente } from '../utils/recurringCalculations';
 import { addMonths, isWithinInterval, startOfMonth, endOfMonth, addDays, subMonths } from 'date-fns';
 
 type FilterAction =
@@ -154,7 +154,7 @@ export function useRecurringFilters(recurring: RecurringTransaction[]) {
 
   // Period-based totals
   const periodTotals = useMemo(() => {
-    const active = recurring.filter(r => r.isActive);
+    const active = recurring.filter(sigueVigente);
     let income = 0;
     let expense = 0;
 

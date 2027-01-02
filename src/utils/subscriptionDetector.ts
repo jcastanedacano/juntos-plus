@@ -3,6 +3,7 @@ import { normalizeDescription } from './descriptionNormalizer';
 import { toDateInputValue } from './stableDate';
 import { addDays, addMonths, addQuarters, addYears, differenceInDays, format, isWithinInterval, startOfDay } from 'date-fns';
 import { parseDateOnly } from './stableDate';
+import { sigueVigente } from './recurringCalculations';
 
 interface MerchantGroup {
   normalizedName: string;
@@ -372,7 +373,7 @@ export function recurringToSubscription(r: RecurringTransaction): DetectedSubscr
     isConfirmed: true,
     // Un recurrente pausado no es un costo vigente: se marca descartado para
     // que no sume en el Centro de Ahorro, pero sigue existiendo en la lista.
-    isDismissed: !r.isActive,
+    isDismissed: !sigueVigente(r),
     ...(r.currency ? { currency: r.currency } : {}),
   };
 }

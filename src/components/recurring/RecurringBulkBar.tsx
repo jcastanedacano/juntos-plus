@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { RecurringTransaction } from '../../types';
 import { formatCurrency } from '../../utils/calculations';
-import { toMonthlyAmount } from '../../utils/recurringCalculations';
+import { toMonthlyAmount, sigueVigente } from '../../utils/recurringCalculations';
 import { Pause, Play, FolderEdit, Download, Trash2, XCircle } from 'lucide-react';
 
 interface RecurringBulkBarProps {
@@ -29,7 +29,7 @@ export const RecurringBulkBar = ({
 
   const monthlySavings = useMemo(() => {
     return selectedItems
-      .filter(r => r.isActive && r.type === 'expense')
+      .filter(r => sigueVigente(r) && r.type === 'expense')
       .reduce((sum, r) => sum + toMonthlyAmount(r), 0);
   }, [selectedItems]);
 

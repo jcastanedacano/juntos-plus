@@ -23,6 +23,14 @@ export function sigueVigente(r: RecurringTransaction): boolean {
 }
 
 /**
+ * El interruptor de pausar y reanudar. Quita `pausedUntil`: lo que decide la
+ * persona manda sobre la pausa que dejo un pago adelantado.
+ */
+export function alternarPausa(r: RecurringTransaction): RecurringTransaction {
+  return { ...r, isActive: !r.isActive, pausedUntil: undefined };
+}
+
+/**
  * Get the next charge date from today (or from a reference date).
  */
 export function getNextCharge(r: RecurringTransaction, from?: Date): Date {
@@ -106,7 +114,7 @@ export function calculateRecurringHealthScore(recurring: RecurringTransaction[])
   }
 
   const alerts: string[] = [];
-  const active = recurring.filter(r => r.isActive);
+  const active = recurring.filter(sigueVigente);
   const totalMonthlyIncome = active.filter(r => r.type === 'income').reduce((s, r) => s + toMonthlyAmount(r), 0);
   const totalMonthlyExpense = active.filter(r => r.type === 'expense').reduce((s, r) => s + toMonthlyAmount(r), 0);
 
@@ -167,7 +175,7 @@ export function calculateRecurringHealthScore(recurring: RecurringTransaction[])
  */
 export function savingsIfPaused(recurring: RecurringTransaction[]): number {
   return recurring
-    .filter(r => !r.isActive && r.type === 'expense')
+    .filter(r => !sigueVigente(r) && r.type === 'expense')
     .reduce((sum, r) => sum + toMonthlyAmount(r), 0);
 }
 
@@ -212,7 +220,7 @@ export function getMonthlyTotals(
   refDate?: Date
 ): { month: string; income: number; expense: number }[] {
   const ref = refDate || new Date();
-  const active = recurring.filter(r => r.isActive);
+  const active = recurring.filter(sigueVigente);
   const result: { month: string; income: number; expense: number }[] = [];
 
   for (let i = 0; i < months; i++) {

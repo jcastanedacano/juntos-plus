@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { RecurringTransaction, RecurringPeriod } from '../../types';
 import { formatCurrency } from '../../utils/calculations';
-import { toMonthlyAmount, savingsIfPaused, daysUntilNextCharge } from '../../utils/recurringCalculations';
+import { toMonthlyAmount, savingsIfPaused, daysUntilNextCharge, sigueVigente } from '../../utils/recurringCalculations';
 import { TrendingUp, TrendingDown, Minus, Calendar, Zap } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -32,7 +32,7 @@ export const RecurringHeader = ({
   periodTotals,
   currency,
 }: RecurringHeaderProps) => {
-  const active = recurring.filter(r => r.isActive);
+  const active = recurring.filter(sigueVigente);
   const savings = savingsIfPaused(recurring);
 
   // Find next upcoming charge

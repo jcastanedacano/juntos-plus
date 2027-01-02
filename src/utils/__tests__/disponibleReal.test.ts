@@ -5,6 +5,10 @@ import { calcularResumenMes, resumenFijos } from '../homeMobile';
 import { generateInsights } from '../insights';
 import { advanceOnePeriod, findMatchingRecurring } from '../matchRecurring';
 import { aplicarMetaEmergencia, gastoRecurrenteMensual } from '../fondoEmergencia';
+import {
+  alternarPausa, calculateRecurringHealthScore, getMonthlyTotals, savingsIfPaused, sigueVigente,
+} from '../recurringCalculations';
+import { collectSubscriptions, getSubscriptionStats } from '../subscriptionDetector';
 import { RecurringTransaction, SavingsGoal, Transaction } from '../../types';
 
 // La tarjeta convierte monedas con `fx`, que arrastra el inicio de sesion. Aqui
@@ -247,5 +251,38 @@ describe('pestana Fijos y tarjeta 50/30/20', () => {
     const despues = regla(r.recurring, [r.tx]);
     expect(despues.comprometido.amount).toBe(antes.comprometido.amount);
     expect(despues.totalIncome).toBe(antes.totalIncome);
+  });
+});
+
+describe('Suscripciones y vista Recurrentes', () => {
+  const recurring = [sueldo, alquiler, rec('Luz', 'expense', 200, '2027-01-12')];
+  const pagarAlquiler = () =>
+    registrar(recurring, gasto('2027-01-02', 1800, { description: 'Alquiler', category: 'home' })).recurring;
+  const total = (lista: RecurringTransaction[]) =>
+    getSubscriptionStats(collectSubscriptions([], lista)).monthlyTotal;
+
+  it('Suscripciones sigue sumando el fijo pagado antes', () => {
+    expect(total(pagarAlquiler())).toBe(total(recurring));
+    expect(total(recurring)).toBe(2000);
+  });
+
+  it('la vista Recurrentes no lo trata como pausado', () => {
+    const pagado = pagarAlquiler();
+    expect(savingsIfPaused(pagado)).toBe(0);
+    // La proyeccion es de lo que falta cobrar: enero ya se pago, y desde febrero
+    // el alquiler sigue ahi.
+    const gastosPorMes = getMonthlyTotals(pagado, 3, HOY).map(m => m.expense);
+    expect(gastosPorMes).toEqual([200, 2000, 2000]);
+    expect(calculateRecurringHealthScore(pagado).score).toBe(calculateRecurringHealthScore(recurring).score);
+  });
+
+  it('pausarlo a mano despues de pagarlo antes si lo saca', () => {
+    const pagado = pagarAlquiler()[1];
+    const reanudado = alternarPausa(pagado);
+    expect(reanudado.isActive).toBe(true);
+    const pausado = alternarPausa(reanudado);
+    expect(pausado.pausedUntil).toBeUndefined();
+    expect(sigueVigente(pausado)).toBe(false);
+    expect(savingsIfPaused([pausado])).toBe(1800);
   });
 });

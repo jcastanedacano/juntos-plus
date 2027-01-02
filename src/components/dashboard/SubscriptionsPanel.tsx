@@ -6,6 +6,7 @@ import { formatCurrency, formatCurrencyCompact } from '../../utils/calculations'
 import { useFxRates, projectSubscriptionsToBase } from '../../utils/fx';
 import { addMonths, addWeeks, addYears } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
+import { sigueVigente } from '../../utils/recurringCalculations';
 
 interface SubscriptionsPanelProps {
   transactions: Transaction[];
@@ -42,7 +43,7 @@ function recurringToSubscription(r: RecurringTransaction): DetectedSubscription 
     transactionIds: [],
     alerts: [],
     isConfirmed: true,
-    isDismissed: !r.isActive,
+    isDismissed: !sigueVigente(r),
     // Sin esto un cobro en dolares se mostraba como soles sin convertir.
     ...(r.currency ? { currency: r.currency } : {}),
   };

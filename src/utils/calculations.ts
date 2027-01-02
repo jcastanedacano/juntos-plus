@@ -814,8 +814,9 @@ export const calculateCashflowForecast = (
     : 0;
 
   // ── Add recurring transaction impacts ──────────────────────────
-  const activeRecurring = recurring.filter(r => r.isActive);
-  const recurringDailyNet = activeRecurring.reduce((sum, r) => {
+  // Un fijo pagado antes queda en pausa hasta la siguiente fecha, que cae
+  // dentro de los 60 dias: sigue entrando en la proyeccion.
+  const recurringDailyNet = recurring.filter(sigueVigente).reduce((sum, r) => {
     const sign = r.type === 'income' ? 1 : -1;
     let dailyAmount = r.amount;
     if (r.frequency === 'monthly') dailyAmount = r.amount / 30;

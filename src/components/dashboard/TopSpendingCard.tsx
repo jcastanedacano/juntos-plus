@@ -6,6 +6,7 @@ import { normalizeDescription } from '../../utils/descriptionNormalizer';
 import { detectSubscriptions } from '../../utils/subscriptionDetector';
 import { projectSubscriptionsToBase, projectRecurringToBase } from '../../utils/fx';
 import { formatCurrencyCompact, esMesCerrado } from '../../utils/calculations';
+import { sigueVigente } from '../../utils/recurringCalculations';
 
 type ViewMode = 'subscriptions' | 'merchants' | 'categories';
 
@@ -119,7 +120,7 @@ function recurringMonthly(r: RecurringTransaction): number {
   }
 }
 
-function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTransaction[], limit: number): TopItem[] {
+export function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTransaction[], limit: number): TopItem[] {
   // En la moneda del hogar: un cobro en dolares sumado en crudo parece soles.
   const detected = projectSubscriptionsToBase(detectSubscriptions(transactions));
   recurring = projectRecurringToBase(recurring);
@@ -127,7 +128,7 @@ function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTr
 
   // Build items from recurring transactions (primary source)
   const recItems = recurring
-    .filter(r => r.isActive && r.type === 'expense')
+    .filter(r => sigueVigente(r) && r.type === 'expense')
     .map(r => ({
       id: r.id,
       name: r.description,

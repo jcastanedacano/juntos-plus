@@ -1,10 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { calculateDisponibleReal, calculateRule503020 } from '../calculations';
+import { describe, it, expect, vi } from 'vitest';
+import { calculateCashflowForecast, calculateDisponibleReal, calculateRule503020 } from '../calculations';
+import { getTopSubscriptions } from '../../components/dashboard/TopSpendingCard';
 import { calcularResumenMes, resumenFijos } from '../homeMobile';
 import { generateInsights } from '../insights';
 import { advanceOnePeriod, findMatchingRecurring } from '../matchRecurring';
 import { aplicarMetaEmergencia, gastoRecurrenteMensual } from '../fondoEmergencia';
 import { RecurringTransaction, SavingsGoal, Transaction } from '../../types';
+
+// La tarjeta convierte monedas con `fx`, que arrastra el inicio de sesion. Aqui
+// todo va en soles, asi que no hay nada que convertir.
+vi.mock('../fx', () => ({
+  projectRecurringToBase: <T>(lista: T) => lista,
+  projectSubscriptionsToBase: <T>(lista: T) => lista,
+}));
 
 // 2 de enero de 2027: quedan 29 dias.
 const HOY = new Date(2027, 0, 2, 12);
@@ -212,6 +220,25 @@ describe('pestana Fijos y tarjeta 50/30/20', () => {
 
   it('50/30/20 no cuenta dos veces un sueldo anotado a mano', () => {
     expect(regla(recurring, [sueldoAnotado]).totalIncome).toBe(8400);
+  });
+
+  it('«Lo que mas pagas» conserva el fijo pagado antes', () => {
+    const r = registrar(recurring, gasto('2027-01-02', 1800, { description: 'Alquiler', category: 'home' }));
+    const nombres = (lista: RecurringTransaction[]) => getTopSubscriptions([], lista, 5).map(i => i.name);
+    expect(nombres(r.recurring)).toEqual(nombres(recurring));
+    expect(nombres(r.recurring)).toContain('Alquiler');
+  });
+
+  it('la proyeccion de caja sigue contando el fijo pagado antes', () => {
+    const r = registrar(recurring, gasto('2027-01-02', 1800, { description: 'Alquiler', category: 'home' }));
+    const final = (lista: RecurringTransaction[]) => {
+      const puntos = calculateCashflowForecast([], lista);
+      return puntos[puntos.length - 1].cumulative;
+    };
+    expect(final(r.recurring)).toBe(final(recurring));
+    // Pausado a mano si deja de restar.
+    const sinAlquiler = recurring.map(x => (x.id === 'Alquiler' ? { ...x, isActive: false } : x));
+    expect(final(sinAlquiler)).toBeGreaterThan(final(recurring));
   });
 
   it('50/30/20 no cambia al pagar un fijo antes de su fecha', () => {

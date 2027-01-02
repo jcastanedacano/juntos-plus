@@ -311,9 +311,9 @@ export function Dashboard({
       {/* ═══ Row 4: Insights (full width, actionable) ═══ */}
       <div className="dash-col-12">
         <InsightsRow
-          transactions={transactions}
-          recurring={recurring}
-          budgets={budgets}
+          transactions={txnsBase}
+          recurring={recurringBase}
+          budgets={budgetsBase}
           goals={goals}
           selectedMonth={selectedMonth}
           disponible={disponibleReal}

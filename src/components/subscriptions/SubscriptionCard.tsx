@@ -3,9 +3,11 @@ import { CreditCard, TrendingUp, AlertTriangle, Check, X, Calendar, List, EyeOff
 import { DetectedSubscription, Transaction } from '../../types';
 import { formatCurrency } from '../../utils/calculations';
 import { parseDateOnly } from '../../utils/stableDate';
+import { ESTADOS, EstadoSuscripcion } from '../../utils/estadoSuscripcion';
 
 interface SubscriptionCardProps {
   subscription: DetectedSubscription;
+  estados?: EstadoSuscripcion[];
   currency: string;
   transactions?: Transaction[];
   onConfirm: (id: string) => void;
@@ -43,6 +45,7 @@ function monthlyEquivalent(sub: DetectedSubscription): number {
 
 export function SubscriptionCard({
   subscription,
+  estados = [],
   currency,
   transactions = [],
   onConfirm,
@@ -99,6 +102,16 @@ export function SubscriptionCard({
           {confidenceLabels[subscription.confidence]} · {subscription.confidenceScore}%
         </span>
       </div>
+
+      {estados.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+          {ESTADOS.filter(e => estados.includes(e.id)).map(e => (
+            <span key={e.id} className="sub-estado" style={{ color: e.color, borderColor: e.color }}>
+              {e.marca}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Stats grid */}
       <div className="sub-stats">

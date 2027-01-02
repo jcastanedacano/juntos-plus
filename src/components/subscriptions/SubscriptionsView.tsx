@@ -11,6 +11,7 @@ import { SubscriptionCard } from './SubscriptionCard';
 import { SubscriptionCalendar } from './SubscriptionCalendar';
 import { SubscriptionTimeline } from './SubscriptionTimeline';
 import { estiloPildora, usePildora } from '../../hooks/usePildora';
+import { ESTADOS, EstadoSuscripcion, estadosDe } from '../../utils/estadoSuscripcion';
 
 interface SubscriptionsViewProps {
   transactions: Transaction[];
@@ -21,7 +22,7 @@ interface SubscriptionsViewProps {
   onCreateRecurring: (sub: DetectedSubscription) => void;
 }
 
-type FilterType = 'all' | 'high' | 'medium' | 'low' | 'alerts';
+type FilterType = 'all' | EstadoSuscripcion;
 type ViewMode = 'list' | 'calendar' | 'timeline';
 
 /* El orden manda: es el indice que desplaza la pildora del segmented. */
@@ -66,16 +67,14 @@ export function SubscriptionsView({ transactions, recurring, currency, dismissed
     [subscriptions]
   );
 
-  const filtered = useMemo(() => {
-    const active = subscriptions.filter(s => !s.isDismissed);
-    switch (filter) {
-      case 'high':   return active.filter(s => s.confidence === 'high');
-      case 'medium': return active.filter(s => s.confidence === 'medium');
-      case 'low':    return active.filter(s => s.confidence === 'low');
-      case 'alerts': return active.filter(s => s.alerts.length > 0);
-      default:       return active;
-    }
-  }, [subscriptions, filter]);
+  const activas = useMemo(() => subscriptions.filter(s => !s.isDismissed), [subscriptions]);
+  const estados = useMemo(() => {
+    const repetidas = new Set(duplicates.flatMap(d => d.relatedSubscriptionIds));
+    return new Map(activas.map(s => [s.id, estadosDe(s, new Date(), repetidas)]));
+  }, [activas, duplicates]);
+  const cuantas = (estado: EstadoSuscripcion) => activas.filter(s => estados.get(s.id)?.includes(estado)).length;
+
+  const filtered = filter === 'all' ? activas : activas.filter(s => estados.get(s.id)?.includes(filter));
 
   const handleConfirm = (id: string) => {
     setSubscriptions(prev => prev.map(s => s.id === id ? { ...s, isConfirmed: true } : s));
@@ -152,20 +151,17 @@ export function SubscriptionsView({ transactions, recurring, currency, dismissed
       {/* Toolbar */}
       <div className="subs-toolbar">
         <div className="subs-filters">
-        {([
-          { id: 'all' as FilterType, label: 'Todas' },
-          { id: 'high' as FilterType, label: '🟢 Alta' },
-          { id: 'medium' as FilterType, label: '🟡 Media' },
-          { id: 'low' as FilterType, label: '⚪ Baja' },
-          { id: 'alerts' as FilterType, label: '⚠️ Alertas' },
-        ] as const).map(f => (
+        {[
+          { id: 'all' as FilterType, label: 'Activas', total: activas.length },
+          ...ESTADOS.map(e => ({ id: e.id as FilterType, label: e.filtro, total: cuantas(e.id) })),
+        ].map(f => (
           <button
             key={f.id}
             className="cl-chip"
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
           >
-            {f.label}
+            {f.label} ({f.total})
           </button>
         ))}
         </div>
@@ -243,6 +239,7 @@ export function SubscriptionsView({ transactions, recurring, currency, dismissed
                 >
                   <SubscriptionCard
                     subscription={sub}
+                    estados={estados.get(sub.id)}
                     currency={currency}
                     transactions={transactions}
                     onConfirm={handleConfirm}

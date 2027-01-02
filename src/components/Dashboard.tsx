@@ -159,6 +159,7 @@ export function Dashboard({
             proximos={proximos}
             disponible={disponibleReal}
             balanceDelMes={stats.balance}
+            sinMovimientos={stats.totalIncome === 0 && stats.totalExpenses === 0}
             mes={mes}
             moneda={currency}
             onVerRecurrentes={() => onNavigate('recurring')}

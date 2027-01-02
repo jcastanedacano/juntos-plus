@@ -19,6 +19,7 @@ const typeIcons: Record<string, React.ReactNode> = {
   spending_pace: <TrendingUp size={18} />,
   daily_budget: <Clock size={18} />,
   trend_alert: <TrendingUp size={18} />,
+  missing_income: <Info size={18} />,
 };
 
 export function AlertCard({ insight }: AlertCardProps) {

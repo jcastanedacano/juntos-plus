@@ -33,6 +33,7 @@ const TYPE_TAG: Record<FinancialInsight['type'], string> = {
   spending_pace: 'Ritmo',
   daily_budget: 'Día gastable',
   trend_alert: 'Tendencia',
+  missing_income: 'Ingresos',
 };
 
 // Returns the owner that contributed the most expense in this category for
@@ -88,7 +89,7 @@ export function InsightsRow({
       </div>
       {insights.length === 0 ? (
         <div className="insights-empty">
-          {cerrado ? 'Nada fuera de lo habitual ese mes.' : 'Sin sugerencias por ahora: todo va en orden ✨'}
+          {cerrado ? 'Nada fuera de lo habitual ese mes.' : 'Sin sugerencias por ahora.'}
         </div>
       ) : (
         <div className="insights-row">

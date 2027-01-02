@@ -11,6 +11,8 @@ import { localeActual, simboloDe } from '../../utils/fxTasas';
 import { parseDateOnly } from '../../utils/stableDate';
 
 const nombreMes = (mes: Date): string => mes.toLocaleDateString('es-PE', { month: 'long' });
+/** En medio de una frase el mes va en minuscula. */
+const enFrase = (mes: Date): string => nombreMes(mes).toLowerCase();
 const conSigno = (n: number, moneda: string): string =>
   `${n >= 0 ? '+' : '−'}${formatCurrency(Math.abs(n), moneda)}`;
 const cuando = (dias: number): string => (dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`);
@@ -21,6 +23,8 @@ interface FranjaProps {
   proximos: PagoProximo[];
   disponible: DisponibleRealBreakdown;
   balanceDelMes: number;
+  /** Todavia no hay nada anotado: un balance en cero no es un dato. */
+  sinMovimientos?: boolean;
   mes: Date;
   moneda: string;
   onVerRecurrentes: () => void;
@@ -28,12 +32,13 @@ interface FranjaProps {
 }
 
 export function FranjaAvisos({
-  proximos, disponible, balanceDelMes, mes, moneda, onVerRecurrentes, onActualizar,
+  proximos, disponible, balanceDelMes, sinMovimientos, mes, moneda, onVerRecurrentes, onActualizar,
 }: FranjaProps) {
   const [actualizando, setActualizando] = useState(false);
   const cerrado = esMesCerrado(mes);
   const primero = proximos[0];
   const { disponibleAjustado, diasRestantes, disponiblePorDia } = disponible;
+  const sinIngresos = disponible.totalIngresos === 0 && disponibleAjustado < 0;
 
   const actualizar = async () => {
     if (!onActualizar || actualizando) return;
@@ -66,6 +71,11 @@ export function FranjaAvisos({
         <Gauge size={15} aria-hidden="true" />
         {cerrado ? (
           <span>{nombreMes(mes)} ya cerró</span>
+        ) : sinIngresos ? (
+          <span>
+            Faltan los ingresos de {enFrase(mes)}:{' '}
+            <strong>{formatCurrency(-disponibleAjustado, moneda)}</strong> por cubrir
+          </span>
         ) : disponibleAjustado < 0 ? (
           <span>
             Van <strong className="esc-mal">{formatCurrency(-disponibleAjustado, moneda)}</strong> por encima de lo disponible
@@ -82,10 +92,14 @@ export function FranjaAvisos({
 
       <div className="esc-aviso">
         <Scale size={15} aria-hidden="true" />
-        <span>
-          Balance del mes{' '}
-          <strong className={balanceDelMes >= 0 ? 'esc-bien' : 'esc-mal'}>{conSigno(balanceDelMes, moneda)}</strong>
-        </span>
+        {sinMovimientos && !cerrado ? (
+          <span className="esc-suave">Sin movimientos en {enFrase(mes)} todavía</span>
+        ) : (
+          <span>
+            Balance del mes{' '}
+            <strong className={balanceDelMes >= 0 ? 'esc-bien' : 'esc-mal'}>{conSigno(balanceDelMes, moneda)}</strong>
+          </span>
+        )}
       </div>
 
       {onActualizar && (
@@ -126,6 +140,9 @@ export function SaldoCard({
   // presupuestos de hoy y no dice nada de un mes pasado.
   const monto = cerrado ? fin : disponible.disponibleAjustado;
   const negativo = monto < 0;
+  // Sin ningun ingreso, el negativo es lo que falta cubrir, no un sobregasto.
+  const sinIngresos = !cerrado && negativo && disponible.totalIngresos === 0;
+  const alerta = negativo && !sinIngresos;
   const [entero, centimos] = Math.abs(monto).toFixed(2).split('.');
 
   // Con el mes en curso las tres partes salen de la misma cuenta que la cifra:
@@ -149,30 +166,34 @@ export function SaldoCard({
   return (
     <section className="esc-card esc-saldo" aria-label={cerrado ? 'Resultado del mes' : 'Disponible real'}>
       <div className="esc-saldo-titulo">
-        {cerrado ? `Lo que quedó · ${nombreMes(mes)}` : 'Disponible real · queda este mes'}
+        {cerrado ? `Lo que quedó · ${nombreMes(mes)}`
+          : sinIngresos ? 'Disponible real · faltan los ingresos'
+            : 'Disponible real · queda este mes'}
       </div>
-      <div className={`esc-saldo-monto ${negativo ? 'esc-saldo-monto--mal' : ''}`}>
+      <div className={`esc-saldo-monto ${alerta ? 'esc-saldo-monto--mal' : ''}`}>
         {negativo ? '−' : ''}{simboloDe(moneda)} {Number(entero).toLocaleString(localeActual())}
         <small>.{centimos}</small>
       </div>
       <p className="esc-saldo-nota">
-        {cerrado ? 'Ingresos menos gastos registrados, igual que en el cierre de mes.' : (
+        {cerrado ? 'Ingresos menos gastos registrados, igual que en el cierre de mes.' : sinIngresos ? (
+          `Todavía no hay ingresos en ${enFrase(mes)}. Anota uno, o crea un ingreso recurrente, para ver cuánto queda.`
+        ) : (
           <>
-            Después de lo comprometido y tus metas. A este ritmo terminarás {nombreMes(mes)} con{' '}
+            Después de lo comprometido y tus metas. A este ritmo terminarás {enFrase(mes)} con{' '}
             <strong>{conSigno(fin, moneda)}</strong>.
           </>
         )}
       </p>
 
       <div className="esc-barra" aria-hidden="true">
-        <span className={negativo ? 'esc-barra-mal' : 'esc-barra-gastado'} style={{ width: `${(gastado / total) * 100}%` }} />
+        <span className={alerta ? 'esc-barra-mal' : 'esc-barra-gastado'} style={{ width: `${(gastado / total) * 100}%` }} />
         <span className="esc-barra-comprometido" style={{ width: `${(comprometido / total) * 100}%` }} />
         <span className="esc-barra-libre" style={{ width: `${(libre / total) * 100}%` }} />
       </div>
       <div className="esc-leyenda">
-        <span><i className={negativo ? 'esc-barra-mal' : 'esc-barra-gastado'} />Gastado {formatCurrency(gastado, moneda)}</span>
+        <span><i className={alerta ? 'esc-barra-mal' : 'esc-barra-gastado'} />Gastado {formatCurrency(gastado, moneda)}</span>
         {!cerrado && <span><i className="esc-barra-comprometido" />Comprometido {formatCurrency(comprometido, moneda)}</span>}
-        {negativo
+        {sinIngresos ? null : negativo
           ? <span><i className="esc-barra-mal" />{cerrado ? 'Gastado de más' : 'Sobregasto'} {formatCurrency(-monto, moneda)}</span>
           : <span><i className="esc-barra-libre" />{cerrado ? 'Quedó' : 'Libre'} {formatCurrency(libre, moneda)}</span>}
       </div>
@@ -235,7 +256,9 @@ export function PulsoCard({ actual, anterior, movimientos, moneda, mes }: PulsoP
 
   const cambio = (ahora: number, antes: number) => (antes > 0 ? ((ahora - antes) / antes) * 100 : null);
   const ahorro = (s: Statistics) => (s.totalIncome > 0 ? ((s.totalIncome - s.totalExpenses) / s.totalIncome) * 100 : 0);
-  const puntos = anterior.totalIncome > 0 ? ahorro(actual) - ahorro(anterior) : null;
+  // Un mes sin anotaciones no «bajo 100%», y sin ingresos no hay tasa.
+  const vacio = actual.totalIncome === 0 && actual.totalExpenses === 0;
+  const puntos = anterior.totalIncome > 0 && actual.totalIncome > 0 ? ahorro(actual) - ahorro(anterior) : null;
   const dec = (n: number) => n.toLocaleString(localeActual(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const pastilla = (valor: number | null, buenoSiSube: boolean, unidad = '%') => {
@@ -248,22 +271,22 @@ export function PulsoCard({ actual, anterior, movimientos, moneda, mes }: PulsoP
     <section className="esc-card esc-pulso" aria-label="Pulso del mes">
       <div className="esc-head">
         <h2>Pulso del mes</h2>
-        <span className="esc-suave">vs. mes anterior</span>
+        <span className="esc-suave">{vacio ? 'aún sin movimientos' : 'vs. mes anterior'}</span>
       </div>
       <div className="esc-pulso-fila">
         <span>Ingresos</span>
         <strong>{formatCurrency(actual.totalIncome, moneda)}</strong>
-        {pastilla(cambio(actual.totalIncome, anterior.totalIncome), true)}
+        {!vacio && pastilla(cambio(actual.totalIncome, anterior.totalIncome), true)}
       </div>
       <div className="esc-pulso-fila">
         <span>Gastos</span>
         <strong>{formatCurrency(actual.totalExpenses, moneda)}</strong>
-        {pastilla(cambio(actual.totalExpenses, anterior.totalExpenses), false)}
+        {!vacio && pastilla(cambio(actual.totalExpenses, anterior.totalExpenses), false)}
       </div>
       <div className="esc-pulso-fila">
         <span>Tasa de ahorro</span>
-        <strong>{ahorro(actual).toFixed(1)}%</strong>
-        {pastilla(puntos, true, ' pts')}
+        <strong>{actual.totalIncome > 0 ? `${ahorro(actual).toFixed(1)}%` : '--'}</strong>
+        {!vacio && pastilla(puntos, true, ' pts')}
       </div>
       <div className="esc-pulso-pie">
         <span title="Editable en Pareja">TC {simboloDe(moneda)} {dec(tasas.USD)} / USD</span>

@@ -65,7 +65,7 @@ export function CierreCard({
   const meta = tarjeta.tipo === 'propositos' ? metaDe(cierres, tarjeta.mesEnCurso) : undefined;
 
   const titulo =
-    tarjeta.tipo === 'cerrar' ? `Cierra ${mes}`
+    tarjeta.tipo === 'cerrar' ? `Falta cerrar ${mes}`
       : tarjeta.tipo === 'propositos' ? `Propósitos de ${nombreDelMes(tarjeta.mesEnCurso)}`
         : `Cierre de ${mes}`;
   const boton =

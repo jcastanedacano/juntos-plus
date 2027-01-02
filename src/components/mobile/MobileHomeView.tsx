@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { RecurringTransaction, Transaction, HogarConfig, Cierre } from '../../types';
+import { RecurringTransaction, Transaction, SavingsGoal, HogarConfig, Cierre } from '../../types';
 import { CierreCard } from '../CierreMes';
 import { MesadaCard } from '../dashboard/MesadaCard';
-import { formatCurrency } from '../../utils/calculations';
-import { useFxRates, projectToBase, projectRecurringToBase } from '../../utils/fx';
+import { formatCurrency, movimientosSueltos } from '../../utils/calculations';
+import { useFxRates, projectToBase, projectRecurringToBase, projectGoalsToBase } from '../../utils/fx';
 import { parseDateOnly } from '../../utils/stableDate';
 import {
   calcularResumenMes, gastoPorDia, mayoresDelMes,
-  pendientesDeAsignar, repartoPorPersona, toMonthly, ocultar, nombreCategoria,
+  pendientesDeAsignar, repartoPorPersona, resumenFijos, ocultar, nombreCategoria,
   serieRitmo,
 } from '../../utils/homeMobile';
 import { useOwnerLabels } from '../../utils/ownerLabels';
@@ -21,6 +21,7 @@ export type HomeSection = 'resumen' | 'fijos' | 'nosotros';
 interface MobileHomeViewProps {
   transactions: Transaction[];
   recurring: RecurringTransaction[];
+  goals: SavingsGoal[];
   currency: string;
   section: HomeSection;
   onSectionChange: (s: HomeSection) => void;
@@ -64,7 +65,7 @@ const SECCIONES: { id: HomeSection; label: string }[] = [
 ];
 
 export function MobileHomeView({
-  transactions, recurring, currency, section, onSectionChange,
+  transactions, recurring, goals, currency, section, onSectionChange,
   onGoSubscriptions, onAssignAuthors, onNavigate, onImport,
   hogarConfig = {}, onSaveHogarConfig, cierres = [], onAbrirCierre,
 }: MobileHomeViewProps) {
@@ -93,6 +94,10 @@ export function MobileHomeView({
   const recurringBase = useMemo(
     () => projectRecurringToBase(recurring, fxRates),
     [recurring, fxRates]
+  );
+  const goalsBase = useMemo(
+    () => projectGoalsToBase(goals, fxRates),
+    [goals, fxRates]
   );
 
   return (
@@ -147,6 +152,7 @@ export function MobileHomeView({
         <Resumen
           transactions={transactionsBase}
           recurring={recurringBase}
+          goals={goalsBase}
           hoy={hoy}
           money={money}
           oculto={oculto}
@@ -193,18 +199,27 @@ export function MobileHomeView({
 /* ── Resumen ───────────────────────────────────────────────────────── */
 
 function Resumen({
-  transactions, recurring, hoy, money, oculto, onImport, onVerFijos,
+  transactions, recurring, goals, hoy, money, oculto, onImport, onVerFijos,
 }: {
   transactions: Transaction[];
   recurring: RecurringTransaction[];
+  goals: SavingsGoal[];
   hoy: Date;
   money: (n: number) => string;
   oculto: boolean;
   onImport?: () => void;
   onVerFijos: () => void;
 }) {
-  const r = useMemo(() => calcularResumenMes(transactions, recurring, hoy), [transactions, recurring, hoy]);
-  const dias = useMemo(() => gastoPorDia(transactions, hoy), [transactions, hoy]);
+  const r = useMemo(
+    () => calcularResumenMes(transactions, recurring, hoy, goals),
+    [transactions, recurring, hoy, goals]
+  );
+  // El grafico compara contra `gastado + libre`, que no incluye los fijos: un
+  // fijo anotado tampoco puede sumar en la linea.
+  const dias = useMemo(
+    () => gastoPorDia(movimientosSueltos(transactions, recurring), hoy),
+    [transactions, recurring, hoy]
+  );
   const mayores = useMemo(() => mayoresDelMes(transactions, hoy, 4), [transactions, hoy]);
 
   // «N× el ritmo» solo dice algo mientras N sea una cifra que se pueda leer.
@@ -371,18 +386,7 @@ function Fijos({
   money: (n: number) => string;
   onGoSubscriptions: () => void;
 }) {
-  const fijos = useMemo(
-    () => recurring
-      .filter(r => r.isActive && r.type === 'expense')
-      .map(r => ({ r, mensual: toMonthly(r) }))
-      .sort((a, b) => b.mensual - a.mensual),
-    [recurring]
-  );
-  const total = fijos.reduce((s, f) => s + f.mensual, 0);
-  const ingreso = recurring
-    .filter(r => r.isActive && r.type === 'income')
-    .reduce((s, r) => s + toMonthly(r), 0);
-  const pct = ingreso > 0 ? Math.round((total / ingreso) * 100) : 0;
+  const { fijos, total, pct } = useMemo(() => resumenFijos(recurring), [recurring]);
 
   const subs = fijos.filter(f => f.r.category === 'subscriptions');
   const totalSubs = subs.reduce((s, f) => s + f.mensual, 0);
@@ -394,7 +398,7 @@ function Fijos({
           <div className="cl-kicker">{fijos.length} gastos fijos</div>
           <div className="cl-amount is-m" style={{ marginTop: 4 }}>{money(total)}</div>
         </div>
-        {ingreso > 0 && <div className="cl-meta">{pct}% del ingreso</div>}
+        {pct !== null && <div className="cl-meta">{pct}% del ingreso</div>}
       </div>
 
       {fijos.length === 0 ? (

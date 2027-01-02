@@ -1,7 +1,7 @@
 import { useReducer, useMemo, useCallback, useState } from 'react';
 import { RecurringTransaction, RecurringFilter, RecurringQuickFilter, RecurringPeriod, RecurringSortBy, RecurringSortDir } from '../types';
 import { getCategoryById } from '../utils/categoryHelpers';
-import { toMonthlyAmount, daysUntilNextCharge, getPriceChangePercentage } from '../utils/recurringCalculations';
+import { toMonthlyAmount, daysUntilNextCharge, getPriceChangePercentage, sigueVigente } from '../utils/recurringCalculations';
 import { addMonths, isWithinInterval, startOfMonth, endOfMonth, addDays, subMonths } from 'date-fns';
 
 type FilterAction =
@@ -71,13 +71,21 @@ function matchesQuickFilter(r: RecurringTransaction, qf: RecurringQuickFilter | 
   }
 }
 
-export function useRecurringFilters(recurring: RecurringTransaction[]) {
+/**
+ * `enBase` es la misma lista con los importes en la moneda del hogar: sirve para
+ * sumar y ordenar. Lo que se devuelve en `filteredRecurring` son los originales.
+ */
+export function useRecurringFilters(
+  recurring: RecurringTransaction[],
+  enBase: RecurringTransaction[] = recurring
+) {
   const [filter, dispatch] = useReducer(filterReducer, initialFilter);
   const [period, setPeriod] = useState<RecurringPeriod>('current');
   const [sortBy, setSortBy] = useState<RecurringSortBy>('nextDate');
   const [sortDir, setSortDir] = useState<RecurringSortDir>('asc');
 
   const filteredRecurring = useMemo(() => {
+    const alMes = new Map(enBase.map(r => [r.id, toMonthlyAmount(r)]));
     return recurring
       .filter(r => {
         // Type filter
@@ -119,7 +127,7 @@ export function useRecurringFilters(recurring: RecurringTransaction[]) {
             cmp = new Date(a.nextDate).getTime() - new Date(b.nextDate).getTime();
             break;
           case 'amount':
-            cmp = toMonthlyAmount(a) - toMonthlyAmount(b);
+            cmp = (alMes.get(a.id) ?? 0) - (alMes.get(b.id) ?? 0);
             break;
           case 'name':
             cmp = a.description.localeCompare(b.description);
@@ -130,7 +138,7 @@ export function useRecurringFilters(recurring: RecurringTransaction[]) {
         }
         return sortDir === 'asc' ? cmp : -cmp;
       });
-  }, [recurring, filter, sortBy, sortDir]);
+  }, [recurring, enBase, filter, sortBy, sortDir]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -154,7 +162,7 @@ export function useRecurringFilters(recurring: RecurringTransaction[]) {
 
   // Period-based totals
   const periodTotals = useMemo(() => {
-    const active = recurring.filter(r => r.isActive);
+    const active = enBase.filter(sigueVigente);
     let income = 0;
     let expense = 0;
 
@@ -171,7 +179,7 @@ export function useRecurringFilters(recurring: RecurringTransaction[]) {
       expense: expense * multiplier,
       balance: (income - expense) * multiplier,
     };
-  }, [recurring, period]);
+  }, [enBase, period]);
 
   const resetFilters = useCallback(() => dispatch({ type: 'RESET' }), []);
 

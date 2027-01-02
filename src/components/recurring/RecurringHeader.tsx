@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import { RecurringTransaction, RecurringPeriod } from '../../types';
 import { formatCurrency } from '../../utils/calculations';
-import { toMonthlyAmount, savingsIfPaused, daysUntilNextCharge } from '../../utils/recurringCalculations';
+import { toMonthlyAmount, savingsIfPaused, daysUntilNextCharge, sigueVigente } from '../../utils/recurringCalculations';
 import { TrendingUp, TrendingDown, Minus, Calendar, Zap } from 'lucide-react';
 import { format } from 'date-fns';
 
 interface RecurringHeaderProps {
   recurring: RecurringTransaction[];
+  /** La misma lista en la moneda del hogar, para sumar. */
+  enBase: RecurringTransaction[];
   period: RecurringPeriod;
   onPeriodChange: (p: RecurringPeriod) => void;
   periodTotals: { income: number; expense: number; balance: number };
@@ -27,13 +29,14 @@ const kpiSubLabels: Record<RecurringPeriod, string> = {
 
 export const RecurringHeader = ({
   recurring,
+  enBase,
   period,
   onPeriodChange,
   periodTotals,
   currency,
 }: RecurringHeaderProps) => {
-  const active = recurring.filter(r => r.isActive);
-  const savings = savingsIfPaused(recurring);
+  const active = recurring.filter(sigueVigente);
+  const savings = savingsIfPaused(enBase);
 
   // Find next upcoming charge
   const nextCharge = useMemo(() => {
@@ -118,7 +121,7 @@ export const RecurringHeader = ({
             <Calendar size={14} />
             <span>
               Próximo cobro: <strong>{nextCharge.item.description}</strong>
-              {' '}en {nextCharge.days === 0 ? 'hoy' : `${nextCharge.days}d`}
+              {' '}{nextCharge.days === 0 ? 'hoy' : `en ${nextCharge.days}d`}
               {' '}({formatCurrency(nextCharge.item.amount, nextCharge.item.currency || currency)})
             </span>
           </div>

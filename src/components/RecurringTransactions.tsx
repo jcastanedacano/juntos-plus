@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useMemo } from 'react';
 import { RecurringTransaction } from '../types';
 import { useRecurringFilters } from '../hooks/useRecurringFilters';
 import { getChargesInMonth } from '../utils/recurringCalculations';
+import { useFxRates, projectRecurringToBase } from '../utils/fx';
 import { useRecurringKeyboard } from '../hooks/useRecurringKeyboard';
 import { useVirtualList } from '../hooks/useVirtualList';
 import { RecurringHeader } from './recurring/RecurringHeader';
@@ -47,6 +48,11 @@ export const RecurringTransactions = ({
   onUpdateTags,
   onUpdateNotes,
 }: RecurringTransactionsProps) => {
+  // Los originales se muestran y se guardan. Para sumar y comparar va una copia
+  // en la moneda del hogar: US$ 20 no son S/ 20.
+  const fxRates = useFxRates();
+  const enBase = useMemo(() => projectRecurringToBase(recurring, fxRates), [recurring, fxRates]);
+
   // Filter/sort state
   const {
     filter,
@@ -63,7 +69,7 @@ export const RecurringTransactions = ({
     sortDir,
     setSortDir,
     periodTotals,
-  } = useRecurringFilters(recurring);
+  } = useRecurringFilters(recurring, enBase);
 
   // Calendar day filter (yyyy-MM-dd or null)
   const [selectedCalDay, setSelectedCalDay] = useState<string | null>(null);
@@ -216,6 +222,7 @@ export const RecurringTransactions = ({
 
       <RecurringHeader
         recurring={recurring}
+        enBase={enBase}
         period={period}
         onPeriodChange={setPeriod}
         periodTotals={periodTotals}
@@ -225,7 +232,7 @@ export const RecurringTransactions = ({
       {/* Calendar (moved above search per UX feedback — quick visual scan
           of upcoming charges before diving into search/filtering) */}
       <RecurringCalendar
-        recurring={recurring}
+        recurring={enBase}
         currency={currency}
         selectedDay={selectedCalDay}
         onSelectDay={setSelectedCalDay}
@@ -331,12 +338,12 @@ export const RecurringTransactions = ({
       </div>
 
       {/* Health Card */}
-      <RecurringHealthCard recurring={recurring} onDeleteRecurring={onDeleteRecurring} currency={currency} />
+      <RecurringHealthCard recurring={recurring} enBase={enBase} onDeleteRecurring={onDeleteRecurring} currency={currency} />
 
       {/* Bulk action bar */}
       <RecurringBulkBar
         selectedIds={selectedIds}
-        recurring={recurring}
+        recurring={enBase}
         onBulkToggle={handleBulkToggle}
         onBulkDelete={handleBulkDelete}
         onBulkUpdateCategory={onBulkUpdateCategoryRecurring}

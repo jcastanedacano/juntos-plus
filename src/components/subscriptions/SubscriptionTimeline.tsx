@@ -1,5 +1,6 @@
 import { DetectedSubscription } from '../../types';
 import { formatCurrency } from '../../utils/calculations';
+import { parseDateOnly } from '../../utils/stableDate';
 
 interface SubscriptionTimelineProps {
   subscriptions: DetectedSubscription[];
@@ -10,7 +11,7 @@ export function SubscriptionTimeline({ subscriptions, currency }: SubscriptionTi
   // Get upcoming charges sorted by date
   const upcoming = [...subscriptions]
     .filter(s => !s.isDismissed)
-    .sort((a, b) => new Date(a.nextExpectedDate).getTime() - new Date(b.nextExpectedDate).getTime())
+    .sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate))
     .slice(0, 10);
 
   if (upcoming.length === 0) {
@@ -40,7 +41,7 @@ export function SubscriptionTimeline({ subscriptions, currency }: SubscriptionTi
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {upcoming.map(sub => {
-          const date = new Date(sub.nextExpectedDate);
+          const date = parseDateOnly(sub.nextExpectedDate);
           const daysUntil = Math.ceil((date.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
           const isPast = daysUntil < 0;
 

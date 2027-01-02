@@ -56,7 +56,7 @@ export function SubscriptionCard({
     .filter(t => subscription.transactionIds.includes(t.id))
     .sort((a, b) => parseDateOnly(b.date).getTime() - parseDateOnly(a.date).getTime());
 
-  const nextDate = new Date(subscription.nextExpectedDate);
+  const nextDate = parseDateOnly(subscription.nextExpectedDate);
   const daysUntilNext = Math.ceil((nextDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 
   return (
@@ -113,7 +113,7 @@ export function SubscriptionCard({
         <StatBox
           label="Próximo cobro"
           value={nextDate.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}
-          sub={daysUntilNext <= 0 ? 'Vencido' : daysUntilNext === 0 ? 'Hoy' : daysUntilNext === 1 ? 'Mañana' : `En ${daysUntilNext}d`}
+          sub={daysUntilNext < 0 ? 'Vencido' : daysUntilNext === 0 ? 'Hoy' : daysUntilNext === 1 ? 'Mañana' : `En ${daysUntilNext}d`}
           icon={<Calendar size={12} />}
           warn={daysUntilNext <= 0}
         />

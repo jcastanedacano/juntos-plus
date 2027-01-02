@@ -99,7 +99,7 @@ export function Dashboard({
     () => projectRecurringToBase(recurring, fxRates),
     [recurring, fxRates]
   );
-  // budgets y goals nunca se proyectaban: calculateDisponibleReal sumaba su
+  // budgets y goals nunca se proyectaban: los calculos sumaban su
   // importe en crudo, ignorando su moneda si traian una distinta a la base.
   const budgetsBase = useMemo(
     () => projectBudgetsToBase(budgets, fxRates),
@@ -112,8 +112,8 @@ export function Dashboard({
 
   // ─── Computed data (always on dominant-currency slice) ────────────
   const disponibleReal = useMemo(
-    () => calculateDisponibleReal(recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth),
-    [recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth]
+    () => calculateDisponibleReal(recurringBase, goalsBase, txnsBase, selectedMonth),
+    [recurringBase, goalsBase, txnsBase, selectedMonth]
   );
   const rule503020 = useMemo(
     () => calculateRule503020(recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth),
@@ -125,8 +125,8 @@ export function Dashboard({
   );
 
   const heatmapData = useMemo(
-    () => calculateHeatmapData(transactions, selectedMonth),
-    [transactions, selectedMonth]
+    () => calculateHeatmapData(txnsBase, selectedMonth),
+    [txnsBase, selectedMonth]
   );
   const healthScore = useMemo(
     () => calculateHealthScore(txnsBase, goalsBase, selectedMonth, budgetsBase),
@@ -267,7 +267,7 @@ export function Dashboard({
 
       {/* ═══ Row 2: Cashflow — full width ═══ */}
       <div className="dash-col-12">
-        <CashflowForecast data={cashflowData} currency={currency} transactions={transactions} />
+        <CashflowForecast data={cashflowData} currency={currency} transactions={txnsBase} />
       </div>
 
       {/* ═══ Row 3: 50/30/20 (4 col) + Top "Lo que más pagas" (4 col) + Score (4 col) ═══ */}
@@ -311,11 +311,12 @@ export function Dashboard({
       {/* ═══ Row 4: Insights (full width, actionable) ═══ */}
       <div className="dash-col-12">
         <InsightsRow
-          transactions={transactions}
-          recurring={recurring}
-          budgets={budgets}
+          transactions={txnsBase}
+          recurring={recurringBase}
+          budgets={budgetsBase}
           goals={goals}
           selectedMonth={selectedMonth}
+          disponible={disponibleReal}
           onCreateGoal={onNuevaMeta}
         />
       </div>

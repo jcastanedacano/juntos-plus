@@ -11,7 +11,7 @@ import { reconnectInteractive } from './auth/getToken';
 import { findMatchingRecurring, advanceOnePeriod, applyEarlyPaymentMatchesBulk, reconcileUnlinkedTransactions } from './utils/matchRecurring';
 import { routeExistingTransactions } from './utils/accountRouter';
 import { calculateMonthlyPlan, formatCurrency, MonthlyPlan } from './utils/calculations';
-import { getNextCharge } from './utils/recurringCalculations';
+import { getNextCharge, cobroVencido, alternarPausa } from './utils/recurringCalculations';
 import { collectSubscriptions } from './utils/subscriptionDetector';
 import { toStableDateISO } from './utils/stableDate';
 import { TransactionModal } from './components/TransactionModal';
@@ -280,8 +280,8 @@ function App() {
           recurringUpdated = true;
           cur = { ...cur, isActive: true, pausedUntil: undefined };
         }
-        // Phase 2: auto-advance if the resumed item's nextDate is in the past
-        if (cur.isActive && new Date(cur.nextDate) < now) {
+        // Phase 2: auto-advance if the resumed item's charge day is over
+        if (cur.isActive && cobroVencido(cur, now)) {
           recurringUpdated = true;
           return { ...cur, nextDate: toStableDateISO(getNextCharge(cur, now)) };
         }
@@ -1099,7 +1099,7 @@ function App() {
   const handleToggleRecurringActive = (id: string) => {
     const previous = [...recurring];
     const updatedRecurring = recurring.map((r) =>
-      r.id === id ? { ...r, isActive: !r.isActive } : r
+      r.id === id ? alternarPausa(r) : r
     );
     setRecurring(updatedRecurring);
     storage.saveRecurring(updatedRecurring).catch(() => {
@@ -1124,7 +1124,7 @@ function App() {
   const handleBulkToggleRecurring = (ids: string[]) => {
     const previous = [...recurring];
     const updatedRecurring = recurring.map((r) =>
-      ids.includes(r.id) ? { ...r, isActive: !r.isActive } : r
+      ids.includes(r.id) ? alternarPausa(r) : r
     );
     setRecurring(updatedRecurring);
     storage.saveRecurring(updatedRecurring).catch(() => {
@@ -1322,6 +1322,7 @@ function App() {
         <MobileHomeView
           transactions={transactions}
           recurring={recurring}
+          goals={goalsView}
           currency={currency}
           section={homeSection}
           onSectionChange={setHomeSection}

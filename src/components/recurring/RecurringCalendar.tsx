@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { RecurringTransaction } from '../../types';
-import { getChargesInMonth, getMonthlyTotals } from '../../utils/recurringCalculations';
+import { getChargesInMonth, getMonthlyTotals, sigueVigente } from '../../utils/recurringCalculations';
 import { formatCurrency } from '../../utils/calculations';
 import {
   format,
@@ -45,7 +45,7 @@ export const RecurringCalendar = ({
   const [calMonth, setCalMonth] = useState<Date>(startOfMonth(new Date()));
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
 
-  const active = recurring.filter(r => r.isActive);
+  const active = recurring.filter(sigueVigente);
 
   // Per-day buckets for the visible month
   const cells: DayCell[] = useMemo(() => {

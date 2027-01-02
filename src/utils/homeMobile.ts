@@ -1,4 +1,6 @@
-import { PaidBy, RecurringTransaction, Transaction } from '../types';
+import { PaidBy, RecurringTransaction, SavingsGoal, Transaction } from '../types';
+import { calculateDisponibleReal } from './calculations';
+import { sigueVigente } from './recurringCalculations';
 import { parseDateOnly } from './stableDate';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -22,12 +24,31 @@ export function toMonthly(r: RecurringTransaction): number {
   }
 }
 
+/**
+ * La pestana Fijos. Un fijo pagado antes de su fecha queda en pausa hasta la
+ * siguiente y sigue en la lista; solo sale el que se pauso a mano.
+ */
+export function resumenFijos(recurring: RecurringTransaction[]) {
+  const vigentes = recurring.filter(sigueVigente);
+  const fijos = vigentes
+    .filter(r => r.type === 'expense')
+    .map(r => ({ r, mensual: toMonthly(r) }))
+    .sort((a, b) => b.mensual - a.mensual);
+  const total = fijos.reduce((s, f) => s + f.mensual, 0);
+  const ingreso = vigentes
+    .filter(r => r.type === 'income')
+    .reduce((s, r) => s + toMonthly(r), 0);
+  return { fijos, total, pct: ingreso > 0 ? Math.round((total / ingreso) * 100) : null };
+}
+
 export interface ResumenMes {
   ingresoMensual: number;
   fijosMensuales: number;
+  /** Lo que toca apartar este mes para las metas. */
+  ahorroMetas: number;
   /** Gasto no recurrente registrado en el mes en curso. */
   gastoVariable: number;
-  /** Lo que queda tras fijos y variable. Puede ser negativo. */
+  /** Lo que queda tras fijos, metas y variable. Puede ser negativo. */
   libre: number;
   diasTranscurridos: number;
   diasRestantes: number;
@@ -50,46 +71,31 @@ function mismoMes(d: Date, ref: Date): boolean {
   return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
 }
 
+/** La cifra sale de `calculateDisponibleReal`, la misma que usa el escritorio. */
 export function calcularResumenMes(
   transactions: Transaction[],
   recurring: RecurringTransaction[],
-  hoy: Date = new Date()
+  hoy: Date = new Date(),
+  goals: SavingsGoal[] = []
 ): ResumenMes {
-  const activos = recurring.filter(r => r.isActive);
-  const ingresoMensual = activos
-    .filter(r => r.type === 'income')
-    .reduce((s, r) => s + toMonthly(r), 0);
-  const fijosMensuales = activos
-    .filter(r => r.type === 'expense')
-    .reduce((s, r) => s + toMonthly(r), 0);
-
-  // Solo el gasto que NO viene de un recurrente: los fijos ya estan contados
-  // arriba y sumarlos otra vez descontaria dos veces lo mismo.
-  const gastoVariable = transactions
-    .filter(t => t.type === 'expense' && !t.sourceRecurringId)
-    .filter(t => mismoMes(parseDateOnly(t.date), hoy))
-    .reduce((s, t) => s + t.amount, 0);
-
-  const diasDelMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-  const diasTranscurridos = Math.max(1, hoy.getDate());
-  const diasRestantes = Math.max(0, diasDelMes - diasTranscurridos);
-
-  const libre = ingresoMensual - fijosMensuales - gastoVariable;
-  const ritmoDiario = gastoVariable / diasTranscurridos;
-  const ritmoSostenible = diasRestantes > 0 ? Math.max(0, libre) / diasRestantes : 0;
+  const d = calculateDisponibleReal(recurring, goals, transactions, hoy, hoy);
+  const ritmoDiario = d.variableEjecutado / d.diasElapsados;
+  const ritmoSostenible =
+    d.diasRestantes > 0 ? Math.max(0, d.disponibleAjustado) / d.diasRestantes : 0;
 
   return {
-    ingresoMensual: round2(ingresoMensual),
-    fijosMensuales: round2(fijosMensuales),
-    gastoVariable: round2(gastoVariable),
-    libre: round2(libre),
-    diasTranscurridos,
-    diasRestantes,
+    ingresoMensual: d.totalIngresos,
+    fijosMensuales: d.comprometido,
+    ahorroMetas: d.ahorroMetas,
+    gastoVariable: d.variableEjecutado,
+    libre: d.disponibleAjustado,
+    diasTranscurridos: d.diasElapsados,
+    diasRestantes: d.diasRestantes,
     ritmoDiario: round2(ritmoDiario),
     ritmoSostenible: round2(ritmoSostenible),
     vecesElRitmo:
       ritmoSostenible > 0 ? round2(ritmoDiario / ritmoSostenible) : null,
-    pctFijos: ingresoMensual > 0 ? Math.round((fijosMensuales / ingresoMensual) * 100) : 0,
+    pctFijos: d.totalIngresos > 0 ? Math.round((d.comprometido / d.totalIngresos) * 100) : 0,
   };
 }
 

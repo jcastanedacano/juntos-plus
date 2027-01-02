@@ -1,5 +1,6 @@
 import { RecurringTransaction } from '../types';
-import { addDays, addWeeks, addMonths, addYears, subMonths, startOfMonth, endOfMonth, isWithinInterval, differenceInDays, format } from 'date-fns';
+import { addDays, addWeeks, addMonths, addYears, subMonths, startOfMonth, endOfMonth, isWithinInterval, differenceInCalendarDays, startOfDay, format } from 'date-fns';
+import { parseDateOnly, toDateInputValue } from './stableDate';
 
 /**
  * Convert any recurring amount to its monthly equivalent.
@@ -14,12 +15,42 @@ export function toMonthlyAmount(r: RecurringTransaction): number {
 }
 
 /**
+ * Si un recurrente sigue pesando en el mes. Pagar antes de la fecha lo deja en
+ * pausa hasta la siguiente (`pausedUntil`) y sigue siendo un fijo; solo deja de
+ * serlo el que se pauso a mano.
+ */
+export function sigueVigente(r: RecurringTransaction): boolean {
+  return r.isActive || Boolean(r.pausedUntil);
+}
+
+/**
+ * El interruptor de pausar y reanudar. Quita `pausedUntil`: lo que decide la
+ * persona manda sobre la pausa que dejo un pago adelantado.
+ */
+export function alternarPausa(r: RecurringTransaction): RecurringTransaction {
+  return { ...r, isActive: !r.isActive, pausedUntil: undefined };
+}
+
+/**
+ * El dia del calendario en que toca cobrar. `nextDate` guarda un dia, no un
+ * instante: comparado con la hora, el de hoy se daba por pasado desde las 7:00
+ * en Lima.
+ */
+const diaDeCobro = (r: RecurringTransaction): Date =>
+  parseDateOnly(toDateInputValue(r.nextDate) || r.nextDate);
+
+/** El cobro quedo atras: de ayer para antes. El de hoy todavia no. */
+export function cobroVencido(r: RecurringTransaction, hoy: Date = new Date()): boolean {
+  return diaDeCobro(r) < startOfDay(hoy);
+}
+
+/**
  * Get the next charge date from today (or from a reference date).
  */
 export function getNextCharge(r: RecurringTransaction, from?: Date): Date {
-  let next = new Date(r.nextDate);
-  const ref = from || new Date();
-  while (next < ref) {
+  let next = diaDeCobro(r);
+  const desde = startOfDay(from || new Date());
+  while (next < desde) {
     switch (r.frequency) {
       case 'daily': next = addDays(next, 1); break;
       case 'weekly': next = addWeeks(next, 1); break;
@@ -85,8 +116,14 @@ export function getChargesInMonth(r: RecurringTransaction, month: Date): Date[] 
 /**
  * Health score for recurring transactions (0-100).
  * Considers: diversity, balance ratio, price increases, paused ratio.
+ *
+ * `enBase` solo se usa para comparar ingresos con gastos. Las subidas de precio
+ * se miran en `recurring`, porque el historial esta en la moneda de cada cobro.
  */
-export function calculateRecurringHealthScore(recurring: RecurringTransaction[]): {
+export function calculateRecurringHealthScore(
+  recurring: RecurringTransaction[],
+  enBase: RecurringTransaction[] = recurring
+): {
   score: number;
   label: string;
   color: string;
@@ -97,9 +134,12 @@ export function calculateRecurringHealthScore(recurring: RecurringTransaction[])
   }
 
   const alerts: string[] = [];
-  const active = recurring.filter(r => r.isActive);
-  const totalMonthlyIncome = active.filter(r => r.type === 'income').reduce((s, r) => s + toMonthlyAmount(r), 0);
-  const totalMonthlyExpense = active.filter(r => r.type === 'expense').reduce((s, r) => s + toMonthlyAmount(r), 0);
+  const active = recurring.filter(sigueVigente);
+  const total = (type: RecurringTransaction['type']) => enBase
+    .filter(r => sigueVigente(r) && r.type === type)
+    .reduce((s, r) => s + toMonthlyAmount(r), 0);
+  const totalMonthlyIncome = total('income');
+  const totalMonthlyExpense = total('expense');
 
   // 1. Balance ratio (30 pts): income should cover expenses
   let balanceScore = 30;
@@ -158,7 +198,7 @@ export function calculateRecurringHealthScore(recurring: RecurringTransaction[])
  */
 export function savingsIfPaused(recurring: RecurringTransaction[]): number {
   return recurring
-    .filter(r => !r.isActive && r.type === 'expense')
+    .filter(r => !sigueVigente(r) && r.type === 'expense')
     .reduce((sum, r) => sum + toMonthlyAmount(r), 0);
 }
 
@@ -203,7 +243,7 @@ export function getMonthlyTotals(
   refDate?: Date
 ): { month: string; income: number; expense: number }[] {
   const ref = refDate || new Date();
-  const active = recurring.filter(r => r.isActive);
+  const active = recurring.filter(sigueVigente);
   const result: { month: string; income: number; expense: number }[] = [];
 
   for (let i = 0; i < months; i++) {
@@ -259,5 +299,5 @@ export function generateChargeHistory(r: RecurringTransaction, count: number = 1
  */
 export function daysUntilNextCharge(r: RecurringTransaction): number {
   const next = getNextCharge(r);
-  return Math.max(0, differenceInDays(next, new Date()));
+  return Math.max(0, differenceInCalendarDays(next, new Date()));
 }

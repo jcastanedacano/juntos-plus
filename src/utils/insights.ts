@@ -2,7 +2,7 @@ import { Transaction, RecurringTransaction, Budget, FinancialInsight } from '../
 import { startOfMonth, endOfMonth, isWithinInterval, subMonths, differenceInDays, format, getDaysInMonth } from 'date-fns';
 import { toMonthlyAmount } from './recurringCalculations';
 import { parseDateOnly } from './stableDate';
-import { esMesCerrado } from './calculations';
+import { DisponibleRealBreakdown, esMesCerrado } from './calculations';
 
 function getMonthTransactions(transactions: Transaction[], month: Date): Transaction[] {
   const start = startOfMonth(month);
@@ -26,7 +26,8 @@ export function generateInsights(
   transactions: Transaction[],
   recurring: RecurringTransaction[],
   budgets: Budget[],
-  currentMonth?: Date
+  currentMonth?: Date,
+  disponible?: DisponibleRealBreakdown
 ): FinancialInsight[] {
   const ref = currentMonth || new Date();
   const insights: FinancialInsight[] = [];
@@ -141,24 +142,21 @@ export function generateInsights(
     }
   }
 
-  // 5. Daily budget remaining
-  if (!cerrado && daysRemaining > 0) {
-    const incomeThisMonth = totalIncome > 0 ? totalIncome : expectedIncome;
-    const remaining = incomeThisMonth - totalExpenses - pendingRecurring;
-    const dailyBudget = remaining / daysRemaining;
+  // 5. Daily budget remaining. No se calcula aqui: es la misma cifra que la
+  // de Inicio, y quien llama la pasa ya hecha.
+  if (!cerrado && disponible && disponible.diasRestantes > 0 && disponible.totalIngresos > 0) {
+    const { disponibleAjustado: libre, disponiblePorDia: porDia, diasRestantes } = disponible;
 
-    if (incomeThisMonth > 0) {
-      insights.push({
-        id: `insight_${++id}`,
-        type: 'daily_budget',
-        title: 'Presupuesto diario disponible',
-        description: dailyBudget > 0
-          ? `Te quedan S/ ${remaining.toFixed(0)} para ${daysRemaining} días → S/ ${dailyBudget.toFixed(0)} por día.`
-          : `Ya superaste tus ingresos del mes por S/ ${Math.abs(remaining).toFixed(0)}.`,
-        severity: dailyBudget > 50 ? 'info' : dailyBudget > 0 ? 'warning' : 'danger',
-        value: dailyBudget,
-      });
-    }
+    insights.push({
+      id: `insight_${++id}`,
+      type: 'daily_budget',
+      title: 'Presupuesto diario disponible',
+      description: libre > 0
+        ? `Te quedan S/ ${libre.toFixed(0)} para ${diasRestantes} días → S/ ${porDia.toFixed(0)} por día.`
+        : `Van S/ ${Math.abs(libre).toFixed(0)} por encima de lo que quedaba libre este mes.`,
+      severity: porDia > 50 ? 'info' : porDia > 0 ? 'warning' : 'danger',
+      value: porDia,
+    });
   }
 
   // 6. Trend alerts (categories growing month over month)

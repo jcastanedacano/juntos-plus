@@ -4,8 +4,9 @@ import { Transaction, DetectedSubscription, RecurringTransaction } from '../../t
 import { getCategoryById } from '../../utils/categoryHelpers';
 import { normalizeDescription } from '../../utils/descriptionNormalizer';
 import { detectSubscriptions } from '../../utils/subscriptionDetector';
-import { projectSubscriptionsToBase, projectRecurringToBase } from '../../utils/fx';
+import { useFxRates, projectSubscriptionsToBase, projectRecurringToBase, projectToBase, FxRates } from '../../utils/fx';
 import { formatCurrencyCompact, esMesCerrado } from '../../utils/calculations';
+import { sigueVigente } from '../../utils/recurringCalculations';
 
 type ViewMode = 'subscriptions' | 'merchants' | 'categories';
 
@@ -34,15 +35,18 @@ const freqLabel: Record<string, string> = {
   yearly: 'Anual',
 };
 
-function getMonthExpenses(transactions: Transaction[], selectedMonth?: Date): Transaction[] {
+/** Los gastos del mes en la moneda del hogar: US$ 200 no son S/ 200. */
+export function getMonthExpenses(
+  transactions: Transaction[], selectedMonth?: Date, rates?: FxRates
+): Transaction[] {
   const now = selectedMonth || new Date();
   const yy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const prefix = `${yy}-${mm}`;
-  return transactions.filter(t => {
-    if (t.type !== 'expense') return false;
-    return t.date.startsWith(prefix);
-  });
+  return projectToBase(
+    transactions.filter(t => t.type === 'expense' && t.date.startsWith(prefix)),
+    rates
+  );
 }
 
 function getTopCategories(expenses: Transaction[], limit: number): TopItem[] {
@@ -119,7 +123,7 @@ function recurringMonthly(r: RecurringTransaction): number {
   }
 }
 
-function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTransaction[], limit: number): TopItem[] {
+export function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTransaction[], limit: number): TopItem[] {
   // En la moneda del hogar: un cobro en dolares sumado en crudo parece soles.
   const detected = projectSubscriptionsToBase(detectSubscriptions(transactions));
   recurring = projectRecurringToBase(recurring);
@@ -127,7 +131,7 @@ function getTopSubscriptions(transactions: Transaction[], recurring: RecurringTr
 
   // Build items from recurring transactions (primary source)
   const recItems = recurring
-    .filter(r => r.isActive && r.type === 'expense')
+    .filter(r => sigueVigente(r) && r.type === 'expense')
     .map(r => ({
       id: r.id,
       name: r.description,
@@ -177,7 +181,11 @@ export function TopSpendingCard({ transactions, recurring = [], currency, select
   const [mode, setMode] = useState<ViewMode>('subscriptions');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const expenses = useMemo(() => getMonthExpenses(transactions, selectedMonth), [transactions, selectedMonth]);
+  const fxRates = useFxRates();
+  const expenses = useMemo(
+    () => getMonthExpenses(transactions, selectedMonth, fxRates),
+    [transactions, selectedMonth, fxRates]
+  );
   const totalExpenses = useMemo(() => expenses.reduce((s, t) => s + t.amount, 0), [expenses]);
 
   const top5 = useMemo(() => {

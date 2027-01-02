@@ -3,6 +3,7 @@ import { normalizeDescription } from './descriptionNormalizer';
 import { toDateInputValue } from './stableDate';
 import { addDays, addMonths, addQuarters, addYears, differenceInDays, format, isWithinInterval, startOfDay } from 'date-fns';
 import { parseDateOnly } from './stableDate';
+import { sigueVigente } from './recurringCalculations';
 
 interface MerchantGroup {
   normalizedName: string;
@@ -137,14 +138,14 @@ function detectMissingChargeAlert(
   frequency: DetectedFrequency
 ): SubscriptionAlert | null {
   const today = new Date();
-  const nextDate = new Date(nextExpectedDate);
+  const nextDate = parseDateOnly(nextExpectedDate);
   const graceDays = frequency === 'yearly' ? 14 : frequency === 'quarterly' ? 10 : 6;
 
   const daysPastDue = differenceInDays(today, nextDate);
   if (daysPastDue > graceDays) {
     return {
       type: 'missing_charge',
-      message: `Cobro esperado hace ${daysPastDue} días (${new Date(nextExpectedDate).toLocaleDateString('es-PE')}), no detectado`,
+      message: `Cobro esperado hace ${daysPastDue} días (${nextDate.toLocaleDateString('es-PE')}), no detectado`,
       severity: 'warning',
       date: nextExpectedDate,
     };
@@ -372,7 +373,7 @@ export function recurringToSubscription(r: RecurringTransaction): DetectedSubscr
     isConfirmed: true,
     // Un recurrente pausado no es un costo vigente: se marca descartado para
     // que no sume en el Centro de Ahorro, pero sigue existiendo en la lista.
-    isDismissed: !r.isActive,
+    isDismissed: !sigueVigente(r),
     ...(r.currency ? { currency: r.currency } : {}),
   };
 }

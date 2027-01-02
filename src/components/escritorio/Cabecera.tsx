@@ -128,8 +128,14 @@ export function SaldoCard({
   const negativo = monto < 0;
   const [entero, centimos] = Math.abs(monto).toFixed(2).split('.');
 
-  const gastado = Math.max(pronostico.expensesToDate, 0);
-  const comprometido = cerrado ? 0 : Math.max(disponible.comprometido + disponible.ahorroMetas - gastado, 0);
+  // Con el mes en curso las tres partes salen de la misma cuenta que la cifra:
+  // gastado + comprometido + libre suman los ingresos.
+  const gastado = cerrado
+    ? Math.max(pronostico.expensesToDate, 0)
+    : disponible.fijosPagados + disponible.variableEjecutado;
+  const comprometido = cerrado
+    ? 0
+    : disponible.comprometido - disponible.fijosPagados + disponible.ahorroMetas;
   const libre = Math.max(monto, 0);
   const total = gastado + comprometido + libre || 1;
 

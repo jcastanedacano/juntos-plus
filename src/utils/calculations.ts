@@ -1,7 +1,8 @@
 import { Transaction, Statistics, RecurringTransaction, Budget, SavingsGoal } from '../types';
-import { startOfMonth, endOfMonth, eachDayOfInterval, format, differenceInMonths, isWithinInterval, subMonths, addDays, subDays, startOfDay, getDaysInMonth } from 'date-fns';
+import { startOfMonth, endOfMonth, eachDayOfInterval, format, differenceInMonths, isWithinInterval, subMonths, addDays, subDays, startOfDay, getDaysInMonth, addMonths, setDate, differenceInCalendarDays } from 'date-fns';
 import { parseDateOnly, toDateInputValue } from './stableDate';
 import { localeActual } from './fxTasas';
+import { toMonthlyAmount, sigueVigente } from './recurringCalculations';
 
 /** Un mes anterior al de hoy: ya no le quedan dias ni nada que proyectar. */
 export const esMesCerrado = (mes: Date, hoy: Date = new Date()): boolean =>
@@ -231,65 +232,136 @@ export const calculateMonthlyPlan = (
   };
 };
 
-// ─── Disponible Real ────────────────────────────────────────────────────
+// ─── Disponible Real («Libre») ──────────────────────────────────────────
+//
+// La unica cuenta de «cuanto se puede gastar de aqui a fin de mes sin tocar
+// los fijos ni las metas». La usan el Inicio del celular, el escritorio y la
+// sugerencia del dia gastable: si cambia, cambia en los tres.
+//
+//   ingresos del mes − gastos fijos − metas − gasto suelto
+//
+// Los presupuestos no restan: son el tope de cada categoria, y el gasto que
+// cae dentro de ellos ya se descuenta como gasto.
 
 export interface DisponibleRealBreakdown {
-  ingresosEsperados: number;    // Ingresos recurrentes (mensualizado)
-  ingresosExtra: number;        // Ingresos no recurrentes del mes
-  totalIngresos: number;        // Total esperado del mes
-  comprometido: number;         // Gastos fijos/recurrentes (mensualizado)
-  variablePlaneado: number;     // Presupuestos asignados (mensualizado)
+  ingresosEsperados: number;    // Ingresos recurrentes del mes
+  ingresosExtra: number;        // Lo anotado por encima de esos ingresos
+  totalIngresos: number;        // ingresosEsperados + ingresosExtra
+  comprometido: number;         // Gastos fijos del mes, ya pagados o por pagar
+  fijosPagados: number;         // La parte de `comprometido` que ya esta anotada
   ahorroMetas: number;          // Aporte mensual estimado a metas activas
-  disponibleReal: number;       // totalIngresos − comprometido − variablePlaneado − ahorroMetas
-  variableEjecutado: number;    // Gasto discrecional ya ejecutado este mes
-  disponibleAjustado: number;   // disponibleReal − variableEjecutado
+  variableEjecutado: number;    // Gasto suelto ya hecho este mes
+  disponibleAjustado: number;   // totalIngresos − comprometido − ahorroMetas − variableEjecutado
   diasElapsados: number;
   diasRestantes: number;
   disponiblePorDia: number;     // disponibleAjustado / diasRestantes (0 si no quedan días)
 }
 
+const aCentimos = (n: number) => Math.round(n * 100) / 100;
+
+const sumar = (lista: Transaction[]) => lista.reduce((s, t) => s + t.amount, 0);
+
+/**
+ * A que mes pertenece un pago enlazado a un recurrente mensual: al del
+ * vencimiento mas cercano a su fecha. Un alquiler del dia 5 pagado el 2 es el
+ * de ese mes; pagado el 28, es el del mes siguiente. En los demas, su fecha.
+ */
+const mesQuePaga = (pago: Transaction, r: RecurringTransaction): string => {
+  const fecha = parseDateOnly(pago.date);
+  const dia = parseDateOnly(toDateInputValue(r.nextDate)).getDate();
+  if (r.frequency !== 'monthly' || Number.isNaN(dia)) return format(fecha, 'yyyy-MM');
+
+  // Del mes siguiente al anterior: en un empate gana el que esta por venir.
+  const distancias = [1, 0, -1].map(n => {
+    const mes = addMonths(startOfMonth(fecha), n);
+    const vence = setDate(mes, Math.min(dia, getDaysInMonth(mes)));
+    return { mes, dias: Math.abs(differenceInCalendarDays(vence, fecha)) };
+  });
+  const cercano = distancias.reduce((a, b) => (b.dias < a.dias ? b : a));
+  return format(cercano.mes, 'yyyy-MM');
+};
+
+/**
+ * Lo que un recurrente pesa en un mes. Cuenta una sola vez: con lo que de
+ * verdad se pago si ya esta anotado, o con lo previsto si todavia no.
+ */
+const pesoEnElMes = (
+  r: RecurringTransaction,
+  enlazados: Transaction[],
+  mes: string
+): { pagado: number; total: number } => {
+  const previsto = sigueVigente(r) ? toMonthlyAmount(r) : 0;
+  // El anual se reparte en doce partes, se pague cuando se pague.
+  if (r.frequency === 'yearly') return { pagado: 0, total: previsto };
+
+  const pagado = sumar(enlazados.filter(t => mesQuePaga(t, r) === mes));
+  if (r.frequency === 'monthly') return { pagado, total: pagado > 0 ? pagado : previsto };
+  return { pagado, total: Math.max(pagado, previsto) };
+};
+
+/** El recurrente al que pertenece un movimiento, si todavia existe. */
+const recurrenteDe = (t: Transaction, recurring: RecurringTransaction[]) =>
+  t.sourceRecurringId
+    ? recurring.find(r => r.id === t.sourceRecurringId && r.type === t.type)
+    : undefined;
+
+/**
+ * Los movimientos del mes que no son de ningun recurrente. Uno enlazado a un
+ * recurrente que ya se borro tambien es suelto: si no, ese dinero no se
+ * descontaria por ningun lado.
+ */
+export const movimientosSueltos = (
+  transactions: Transaction[],
+  recurring: RecurringTransaction[]
+): Transaction[] => transactions.filter(t => !recurrenteDe(t, recurring));
+
 export const calculateDisponibleReal = (
   recurring: RecurringTransaction[],
-  budgets: Budget[],
   goals: SavingsGoal[],
   transactions: Transaction[],
-  selectedMonth?: Date
+  selectedMonth?: Date,
+  today: Date = new Date()
 ): DisponibleRealBreakdown => {
-  const ref = selectedMonth || new Date();
-  const monthStart = startOfMonth(ref);
-  const monthEnd = endOfMonth(ref);
-  const today = new Date();
-  const isCurrentMonth = format(today, 'yyyy-MM') === format(ref, 'yyyy-MM');
+  const ref = selectedMonth || today;
+  const mes = format(ref, 'yyyy-MM');
+  const isCurrentMonth = format(today, 'yyyy-MM') === mes;
 
   const totalDays = getDaysInMonth(ref);
   const dayOfMonth = isCurrentMonth ? Math.min(today.getDate(), totalDays) : totalDays;
   const diasElapsados = Math.max(1, dayOfMonth);
   const diasRestantes = Math.max(0, totalDays - dayOfMonth);
 
-  const toMonthly = (r: RecurringTransaction) => {
-    let m = r.amount;
-    if (r.frequency === 'weekly') m = r.amount * 4.33;
-    if (r.frequency === 'yearly') m = r.amount / 12;
-    if (r.frequency === 'daily') m = r.amount * 30;
-    return m;
-  };
+  const delMes = transactions.filter(t => format(parseDateOnly(t.date), 'yyyy-MM') === mes);
+  const sueltos = movimientosSueltos(delMes, recurring);
 
-  const activeRecurring = recurring.filter(r => r.isActive);
+  const pesos = recurring.map(r => ({
+    r,
+    ...pesoEnElMes(r, transactions.filter(t => t.sourceRecurringId === r.id && t.type === r.type), mes),
+  }));
 
-  const ingresosEsperados = activeRecurring
-    .filter(r => r.type === 'income')
-    .reduce((sum, r) => sum + toMonthly(r), 0);
+  const gastosFijos = pesos.filter(p => p.r.type === 'expense');
+  const comprometido = gastosFijos.reduce((s, p) => s + p.total, 0);
+  const fijosPagados = gastosFijos.reduce((s, p) => s + p.pagado, 0);
 
-  const comprometido = activeRecurring
-    .filter(r => r.type === 'expense')
-    .reduce((sum, r) => sum + toMonthly(r), 0);
-
-  const variablePlaneado = budgets.reduce((sum, b) => {
-    let m = b.amount;
-    if (b.period === 'weekly') m = b.amount * 4.33;
-    if (b.period === 'yearly') m = b.amount / 12;
-    return sum + m;
-  }, 0);
+  // Un ingreso anotado a mano con la categoria de un ingreso fijo es ese
+  // ingreso (entero o una parte), no otro encima: por categoria vale lo mayor
+  // entre lo previsto y lo anotado.
+  const ingresosFijos = pesos.filter(p => p.r.type === 'income');
+  const ingresosSueltos = sueltos.filter(t => t.type === 'income');
+  const categorias = new Set([
+    ...ingresosFijos.map(p => p.r.category),
+    ...ingresosSueltos.map(t => t.category),
+  ]);
+  let ingresosEsperados = 0;
+  let totalIngresos = 0;
+  for (const categoria of categorias) {
+    const fijos = ingresosFijos.filter(p => p.r.category === categoria);
+    const previsto = fijos.reduce((s, p) => s + p.total, 0);
+    const anotado = fijos.reduce((s, p) => s + p.pagado, 0)
+      + sumar(ingresosSueltos.filter(t => t.category === categoria));
+    ingresosEsperados += previsto;
+    totalIngresos += Math.max(previsto, anotado);
+  }
 
   const ahorroMetas = goals
     .filter(g => g.isActive)
@@ -300,37 +372,22 @@ export const calculateDisponibleReal = (
       return sum + remaining / monthsRemaining;
     }, 0);
 
-  const thisMonthTx = transactions.filter(t => {
-    const d = parseDateOnly(t.date);
-    return isWithinInterval(d, { start: monthStart, end: monthEnd });
-  });
+  const variableEjecutado = sumar(sueltos.filter(t => t.type === 'expense'));
 
-  const ingresosExtra = thisMonthTx
-    .filter(t => t.type === 'income' && !t.sourceRecurringId)
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const variableEjecutado = thisMonthTx
-    .filter(t => t.type === 'expense' && !t.sourceRecurringId)
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalIngresos = ingresosEsperados + ingresosExtra;
-  const disponibleReal = totalIngresos - comprometido - variablePlaneado - ahorroMetas;
-  const disponibleAjustado = disponibleReal - variableEjecutado;
-  const disponiblePorDia = diasRestantes > 0 ? disponibleAjustado / diasRestantes : 0;
+  const disponibleAjustado = aCentimos(totalIngresos - comprometido - ahorroMetas - variableEjecutado);
 
   return {
-    ingresosEsperados,
-    ingresosExtra,
-    totalIngresos,
-    comprometido,
-    variablePlaneado,
-    ahorroMetas,
-    disponibleReal,
-    variableEjecutado,
+    ingresosEsperados: aCentimos(ingresosEsperados),
+    ingresosExtra: aCentimos(totalIngresos - ingresosEsperados),
+    totalIngresos: aCentimos(totalIngresos),
+    comprometido: aCentimos(comprometido),
+    fijosPagados: aCentimos(fijosPagados),
+    ahorroMetas: aCentimos(ahorroMetas),
+    variableEjecutado: aCentimos(variableEjecutado),
     disponibleAjustado,
     diasElapsados,
     diasRestantes,
-    disponiblePorDia,
+    disponiblePorDia: diasRestantes > 0 ? disponibleAjustado / diasRestantes : 0,
   };
 };
 
@@ -356,36 +413,16 @@ export const calculateRule503020 = (
   budgets: Budget[],
   goals: SavingsGoal[],
   transactions: Transaction[],
-  selectedMonth?: Date
+  selectedMonth?: Date,
+  today: Date = new Date()
 ): Rule503020Result => {
-  const ref = selectedMonth || new Date();
-  const monthStart = startOfMonth(ref);
-  const monthEnd = endOfMonth(ref);
-  const today = new Date();
-
-  const toMonthly = (amount: number, frequency: string) => {
-    if (frequency === 'weekly') return amount * 4.33;
-    if (frequency === 'yearly') return amount / 12;
-    if (frequency === 'daily') return amount * 30;
-    return amount;
-  };
-
-  const activeRecurring = recurring.filter(r => r.isActive);
-
-  const recurringIncome = activeRecurring
-    .filter(r => r.type === 'income')
-    .reduce((s, r) => s + toMonthly(r.amount, r.frequency), 0);
-
-  const thisMonthTx = transactions.filter(t => {
-    const d = parseDateOnly(t.date);
-    return isWithinInterval(d, { start: monthStart, end: monthEnd });
-  });
-
-  const extraIncome = thisMonthTx
-    .filter(t => t.type === 'income' && !t.sourceRecurringId)
-    .reduce((s, t) => s + t.amount, 0);
-
-  const totalIncome = recurringIncome + extraIncome;
+  // Ingresos, fijos y metas son los de la cifra de Libre: asi un sueldo anotado
+  // a mano no cuenta dos veces y un fijo pagado antes no desaparece.
+  const {
+    totalIngresos: totalIncome,
+    comprometido: comprometidoAmount,
+    ahorroMetas: ahorroAmount,
+  } = calculateDisponibleReal(recurring, goals, transactions, selectedMonth, today);
 
   if (totalIncome === 0) {
     const empty = (target: number): Rule503020Segment => ({
@@ -399,20 +436,11 @@ export const calculateRule503020 = (
     };
   }
 
-  const comprometidoAmount = activeRecurring
-    .filter(r => r.type === 'expense')
-    .reduce((s, r) => s + toMonthly(r.amount, r.frequency), 0);
-
-  const variableAmount = budgets.reduce((s, b) => s + toMonthly(b.amount, b.period), 0);
-
-  const ahorroAmount = goals
-    .filter(g => g.isActive)
-    .reduce((sum, g) => {
-      const remaining = g.targetAmount - g.currentAmount;
-      if (remaining <= 0) return sum;
-      const monthsRemaining = Math.max(1, differenceInMonths(new Date(g.deadline), today));
-      return sum + remaining / monthsRemaining;
-    }, 0);
+  const variableAmount = budgets.reduce((s, b) => {
+    if (b.period === 'weekly') return s + b.amount * 4.33;
+    if (b.period === 'yearly') return s + b.amount / 12;
+    return s + b.amount;
+  }, 0);
 
   const pct = (v: number) => Math.round((v / totalIncome) * 100);
 
@@ -786,8 +814,9 @@ export const calculateCashflowForecast = (
     : 0;
 
   // ── Add recurring transaction impacts ──────────────────────────
-  const activeRecurring = recurring.filter(r => r.isActive);
-  const recurringDailyNet = activeRecurring.reduce((sum, r) => {
+  // Un fijo pagado antes queda en pausa hasta la siguiente fecha, que cae
+  // dentro de los 60 dias: sigue entrando en la proyeccion.
+  const recurringDailyNet = recurring.filter(sigueVigente).reduce((sum, r) => {
     const sign = r.type === 'income' ? 1 : -1;
     let dailyAmount = r.amount;
     if (r.frequency === 'monthly') dailyAmount = r.amount / 30;

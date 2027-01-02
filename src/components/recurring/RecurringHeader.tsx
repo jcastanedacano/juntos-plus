@@ -7,6 +7,8 @@ import { format } from 'date-fns';
 
 interface RecurringHeaderProps {
   recurring: RecurringTransaction[];
+  /** La misma lista en la moneda del hogar, para sumar. */
+  enBase: RecurringTransaction[];
   period: RecurringPeriod;
   onPeriodChange: (p: RecurringPeriod) => void;
   periodTotals: { income: number; expense: number; balance: number };
@@ -27,13 +29,14 @@ const kpiSubLabels: Record<RecurringPeriod, string> = {
 
 export const RecurringHeader = ({
   recurring,
+  enBase,
   period,
   onPeriodChange,
   periodTotals,
   currency,
 }: RecurringHeaderProps) => {
   const active = recurring.filter(sigueVigente);
-  const savings = savingsIfPaused(recurring);
+  const savings = savingsIfPaused(enBase);
 
   // Find next upcoming charge
   const nextCharge = useMemo(() => {

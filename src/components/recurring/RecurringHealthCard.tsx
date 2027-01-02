@@ -7,12 +7,14 @@ import { formatCurrency } from '../../utils/calculations';
 
 interface RecurringHealthCardProps {
   recurring: RecurringTransaction[];
+  /** La misma lista en la moneda del hogar, para sumar. */
+  enBase: RecurringTransaction[];
   onDeleteRecurring?: (id: string) => void;
   currency?: string;
 }
 
-export const RecurringHealthCard = ({ recurring, onDeleteRecurring, currency = 'PEN' }: RecurringHealthCardProps) => {
-  const health = useMemo(() => calculateRecurringHealthScore(recurring), [recurring]);
+export const RecurringHealthCard = ({ recurring, enBase, onDeleteRecurring, currency = 'PEN' }: RecurringHealthCardProps) => {
+  const health = useMemo(() => calculateRecurringHealthScore(recurring, enBase), [recurring, enBase]);
   const duplicates = useMemo(() => detectPossibleDuplicates(recurring), [recurring]);
 
   const circumference = 2 * Math.PI * 40;
@@ -76,9 +78,9 @@ export const RecurringHealthCard = ({ recurring, onDeleteRecurring, currency = '
               return (
                 <div key={i} className="rec-health-dupe-row">
                   <div className="rec-health-dupe-info">
-                    <span>{catA?.icon} {a.description} ({formatCurrency(a.amount, currency)})</span>
+                    <span>{catA?.icon} {a.description} ({formatCurrency(a.amount, a.currency || currency)})</span>
                     <span className="rec-health-dupe-vs">vs</span>
-                    <span>{b.description} ({formatCurrency(b.amount, currency)})</span>
+                    <span>{b.description} ({formatCurrency(b.amount, b.currency || currency)})</span>
                   </div>
                   {onDeleteRecurring && (
                     <button

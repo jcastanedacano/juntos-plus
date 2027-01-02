@@ -102,8 +102,14 @@ export function getChargesInMonth(r: RecurringTransaction, month: Date): Date[] 
 /**
  * Health score for recurring transactions (0-100).
  * Considers: diversity, balance ratio, price increases, paused ratio.
+ *
+ * `enBase` solo se usa para comparar ingresos con gastos. Las subidas de precio
+ * se miran en `recurring`, porque el historial esta en la moneda de cada cobro.
  */
-export function calculateRecurringHealthScore(recurring: RecurringTransaction[]): {
+export function calculateRecurringHealthScore(
+  recurring: RecurringTransaction[],
+  enBase: RecurringTransaction[] = recurring
+): {
   score: number;
   label: string;
   color: string;
@@ -115,8 +121,11 @@ export function calculateRecurringHealthScore(recurring: RecurringTransaction[])
 
   const alerts: string[] = [];
   const active = recurring.filter(sigueVigente);
-  const totalMonthlyIncome = active.filter(r => r.type === 'income').reduce((s, r) => s + toMonthlyAmount(r), 0);
-  const totalMonthlyExpense = active.filter(r => r.type === 'expense').reduce((s, r) => s + toMonthlyAmount(r), 0);
+  const total = (type: RecurringTransaction['type']) => enBase
+    .filter(r => sigueVigente(r) && r.type === type)
+    .reduce((s, r) => s + toMonthlyAmount(r), 0);
+  const totalMonthlyIncome = total('income');
+  const totalMonthlyExpense = total('expense');
 
   // 1. Balance ratio (30 pts): income should cover expenses
   let balanceScore = 30;

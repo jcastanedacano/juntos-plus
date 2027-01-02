@@ -72,7 +72,7 @@ export function FondoEmergenciaBanner({ gastoMensual, currency, onCrear }: Fondo
                   fontSize: '0.78rem', fontWeight: 600,
                   border: '1px solid var(--border-color)',
                   background: meses === m ? 'var(--accent-green)' : 'transparent',
-                  color: meses === m ? '#0b1a14' : 'var(--text-muted)',
+                  color: meses === m ? 'var(--sobre-acento, #0b1a14)' : 'var(--text-muted)',
                 }}
               >
                 {m} meses

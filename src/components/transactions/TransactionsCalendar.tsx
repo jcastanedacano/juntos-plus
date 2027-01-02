@@ -192,7 +192,7 @@ export function TransactionsCalendar({
           const cellStyle: React.CSSProperties = c.count === 0
             ? {}
             : net >= 0
-              ? { background: `rgba(0, 209, 178, ${tintAlpha(c.income / Math.max(maxExpense, 1))})` }
+              ? { background: `rgba(var(--rgb-ingreso, 0, 209, 178), ${tintAlpha(c.income / Math.max(maxExpense, 1))})` }
               : { background: `rgba(245, 158, 11, ${tintAlpha(intensity)})` };
           return (
             <button

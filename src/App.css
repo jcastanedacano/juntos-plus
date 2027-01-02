@@ -15,6 +15,8 @@
 @import './styles/classical.css';
 @import './styles/glide.css';
 @import './styles/cierre.css';
+@import './styles/escritorio.css';
+@import './styles/tema-claro.css';
 
 /* ===== Login Portal ===== */
 .login-page {
@@ -1729,7 +1731,7 @@ body {
   gap: 3px;
   padding: 3px 10px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--velo, 255, 255, 255), 0.04);
   font-size: 0.72rem;
   font-weight: 500;
   color: var(--text-primary);
@@ -3253,7 +3255,7 @@ body {
   top: 0;
   width: 1.5px;
   height: 100%;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--velo, 255, 255, 255), 0.2);
 }
 
 .bdg-item-footer {
@@ -4782,7 +4784,7 @@ body {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--velo, 255, 255, 255), 0.06);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4834,7 +4836,7 @@ body {
 }
 
 .wlt-card-action:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--velo, 255, 255, 255), 0.08);
   color: var(--text-primary);
 }
 
@@ -4930,7 +4932,7 @@ body {
 .wlt-credit-date {
   font-size: var(--fs-micro);
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--velo, 255, 255, 255), 0.04);
   padding: 2px 8px;
   border-radius: var(--radius-full);
 }
@@ -5714,7 +5716,7 @@ html:not(.is-mobile) .subs-viewtoggle-btn:first-child {
 
 html:not(.is-mobile) .subs-viewtoggle-btn:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--velo, 255, 255, 255), 0.04);
 }
 
 html:not(.is-mobile) .subs-viewtoggle-btn[aria-selected='true'] {

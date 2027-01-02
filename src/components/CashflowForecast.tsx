@@ -139,7 +139,7 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--velo, 255, 255, 255), 0.06)" />
 
             <XAxis
               dataKey="date"
@@ -217,12 +217,12 @@ export function CashflowForecast({ data, currency, transactions = [] }: Cashflow
             <Area
               type="monotone"
               dataKey="actual"
-              stroke="#00D1B2"
+              stroke="var(--grafico-principal, #00D1B2)"
               strokeWidth={2}
               fill="url(#cashflowActual)"
               connectNulls={false}
               dot={false}
-              activeDot={{ r: 4, fill: '#00D1B2' }}
+              activeDot={{ r: 4, fill: 'var(--grafico-principal, #00D1B2)' }}
             />
 
             {/* Forecast line (dashed) */}

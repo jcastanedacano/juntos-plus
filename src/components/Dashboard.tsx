@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { Transaction, SavingsGoal, Statistics, Account, RecurringTransaction, Budget, HogarConfig, Cierre } from '../types';
+import { useMemo } from 'react';
+import { Transaction, SavingsGoal, Account, RecurringTransaction, Budget, HogarConfig, Cierre, TransactionType } from '../types';
 import { useFxRates, projectToBase, projectRecurringToBase, projectBudgetsToBase, projectGoalsToBase } from '../utils/fx';
 import {
   MonthlyPlan,
@@ -10,25 +9,27 @@ import {
   calculateRule503020,
   calculateMonthEndForecast,
   calculateHeatmapData,
+  calculateStatistics,
+  calculatePreviousMonthStats,
 } from '../utils/calculations';
+import { gastoPorCategoria, limiteDelMes, proximosPagos, serieMensual } from '../utils/escritorio';
+import { FranjaAvisos, SaldoCard, PulsoCard, FlujoCard } from './escritorio/Cabecera';
+import { CategoriasCard, MetasCard, RegistroRapido } from './escritorio/Centro';
+import { ActividadCard, TarjetaCard, LimiteCard } from './escritorio/Pie';
+import type { ViewType } from './Sidebar';
 import { FinancialHealthScore } from './FinancialHealthScore';
 import { CashflowForecast } from './CashflowForecast';
 import { TopSpendingCard } from './dashboard/TopSpendingCard';
 import { CalendarHeatmap } from './CalendarHeatmap';
 import { SubscriptionsPanel } from './dashboard/SubscriptionsPanel';
 import { Rule503020Card } from './dashboard/Rule503020Card';
-import { HeroCard } from './dashboard/HeroCard';
 import { InsightsRow } from './dashboard/InsightsRow';
 import { OwnershipSplitCard } from './dashboard/OwnershipSplitCard';
 import { MesadaCard } from './dashboard/MesadaCard';
-import { GoalsStrip } from './dashboard/GoalsStrip';
-import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { WalletSection } from './WalletSection';
 import { CierreCard } from './CierreMes';
 
 interface DashboardProps {
-  stats: Statistics;
-  previousStats: Statistics;
   transactions: Transaction[];
   goals: SavingsGoal[];
   accounts: Account[];
@@ -45,14 +46,16 @@ interface DashboardProps {
   onDeleteAccount?: (id: string) => void;
   onAdjustBalance?: (accountId: string, newBalance: number) => void;
   onQuickReconcile?: () => void;
-  onCreateGoal?: () => void;
+  onNavigate: (vista: ViewType) => void;
+  onNuevoMovimiento: (tipo: TransactionType) => void;
+  onRegistrarGasto: (movimiento: Omit<Transaction, 'id'>) => void;
+  onEditarMovimiento: (movimiento: Transaction) => void;
+  onNuevaMeta: () => void;
   cierres?: Cierre[];
   onAbrirCierre?: (mes: string) => void;
 }
 
 export function Dashboard({
-  stats,
-  previousStats,
   transactions,
   goals,
   accounts,
@@ -69,20 +72,14 @@ export function Dashboard({
   onDeleteAccount,
   onAdjustBalance,
   onQuickReconcile,
-  onCreateGoal,
+  onNavigate,
+  onNuevoMovimiento,
+  onRegistrarGasto,
+  onEditarMovimiento,
+  onNuevaMeta,
   cierres = [],
   onAbrirCierre,
 }: DashboardProps) {
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const handleRefresh = async () => {
-    if (!onRefresh || isRefreshing) return;
-    setIsRefreshing(true);
-    await onRefresh();
-    // refresh complete
-    setIsRefreshing(false);
-  };
-
   // ─── Currency normalization ──────────────────────────────────────
   // Cada movimiento, recurrente, presupuesto y meta se proyecta a la moneda
   // del hogar con las tasas configurables. La etiqueta de moneda original se
@@ -140,58 +137,123 @@ export function Dashboard({
     [txnsBase, recurringBase, selectedMonth]
   );
 
-  return (
-    <div className="dash-12">
-      {/* Refresh bar */}
-      {onRefresh && (
-        <div className="dash-col-12" style={{
-          display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem',
-        }}>
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.4rem',
-              padding: '0.4rem 0.85rem', borderRadius: '8px',
-              border: '1px solid var(--border-color)', background: 'var(--bg-elevated)',
-              color: 'var(--text-secondary)', cursor: isRefreshing ? 'not-allowed' : 'pointer',
-              fontSize: '0.8rem', fontWeight: 500, transition: 'all 0.2s',
-            }}
-          >
-            <RefreshCw size={14} style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }} />
-            {isRefreshing ? 'Actualizando...' : 'Actualizar datos'}
-          </button>
-        </div>
-      )}
+  // Ingresos y gastos del mes salen de los importes ya convertidos: sumar los
+  // originales contaba un dolar como un sol.
+  const mes = useMemo(() => selectedMonth || new Date(), [selectedMonth]);
+  const stats = useMemo(() => calculateStatistics(txnsBase, mes), [txnsBase, mes]);
+  const previousStats = useMemo(() => calculatePreviousMonthStats(txnsBase, mes), [txnsBase, mes]);
+  const serie = useMemo(() => serieMensual(txnsBase, mes), [txnsBase, mes]);
+  const categorias = useMemo(() => gastoPorCategoria(txnsBase, mes), [txnsBase, mes]);
+  const limite = useMemo(() => limiteDelMes(budgetsBase, txnsBase, mes), [budgetsBase, txnsBase, mes]);
+  const proximos = useMemo(() => proximosPagos(recurringBase), [recurringBase]);
+  const tarjetas = accounts.filter(a => a.type === 'credit');
 
-      {/* ═══ Row 1: Hero — Disponible real + Ritmo del mes ═══ */}
-      <div className="dash-col-12">
-        <HeroCard
-          disponibleReal={disponibleReal}
-          monthEndForecast={monthEndForecast}
-          stats={stats}
-          previousStats={previousStats}
-          budgets={budgets}
-          currency={currency}
-          selectedMonth={selectedMonth}
-          allTransactions={transactions}
-        />
+  const verCuentas = () =>
+    document.getElementById('esc-cuentas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  return (
+    <div className="esc">
+      <div className="esc-grid">
+        <div className="esc-12">
+          <FranjaAvisos
+            proximos={proximos}
+            disponible={disponibleReal}
+            balanceDelMes={stats.balance}
+            mes={mes}
+            moneda={currency}
+            onVerRecurrentes={() => onNavigate('recurring')}
+            onActualizar={onRefresh}
+          />
+        </div>
+
+        {onAbrirCierre && (
+          <CierreCard
+            className="esc-12"
+            cierres={cierres}
+            transacciones={txnsBase}
+            moneda={currency}
+            mesVisto={selectedMonth}
+            onAbrir={onAbrirCierre}
+          />
+        )}
+
+        <div className="esc-saldo-celda">
+          <SaldoCard
+            disponible={disponibleReal}
+            pronostico={monthEndForecast}
+            cuentas={accounts}
+            moneda={currency}
+            mes={mes}
+            onGasto={() => onNuevoMovimiento('expense')}
+            onIngreso={() => onNuevoMovimiento('income')}
+            onAjustar={onQuickReconcile}
+            onEditarCuenta={onEditAccount}
+            onAgregarCuenta={onAddAccount}
+            onVerCuentas={verCuentas}
+          />
+        </div>
+        <div className="esc-pulso-celda">
+          <PulsoCard
+            actual={stats}
+            anterior={previousStats}
+            movimientos={transactions}
+            moneda={currency}
+            mes={mes}
+          />
+        </div>
+        <div className="esc-flujo-celda">
+          <FlujoCard serie={serie} moneda={currency} />
+        </div>
+
+        <div className="esc-tercio">
+          <CategoriasCard
+            total={categorias.total}
+            porciones={categorias.porciones}
+            moneda={currency}
+            onVerMovimientos={() => onNavigate('transactions')}
+          />
+        </div>
+        <div className="esc-tercio">
+          <MetasCard
+            metas={goalsBase}
+            moneda={currency}
+            onNueva={onNuevaMeta}
+            onVerTodas={() => onNavigate('goals')}
+          />
+        </div>
+        <div className="esc-tercio esc-tercio--registro">
+          <RegistroRapido
+            cuentas={accounts}
+            moneda={currency}
+            onRegistrar={onRegistrarGasto}
+            onMasOpciones={() => onNuevoMovimiento('expense')}
+          />
+        </div>
+
+        <div className="esc-actividad-celda">
+          <ActividadCard
+            movimientos={transactions}
+            cuentas={accounts}
+            moneda={currency}
+            onEditar={onEditarMovimiento}
+            onVerTodos={() => onNavigate('transactions')}
+          />
+        </div>
+        <div className="esc-lateral">
+          <TarjetaCard tarjetas={tarjetas} moneda={currency} onVerCredito={() => onNavigate('credit')} />
+          <LimiteCard
+            limite={limite}
+            moneda={currency}
+            diasRestantes={disponibleReal.diasRestantes}
+            onPresupuestos={() => onNavigate('budgets')}
+          />
+        </div>
       </div>
 
-      {/* ═══ Row 1.25: Cierre de mes ═══ */}
-      {onAbrirCierre && (
-        <CierreCard
-          className="dash-col-12"
-          cierres={cierres}
-          transacciones={txnsBase}
-          moneda={currency}
-          mesVisto={selectedMonth}
-          onAbrir={onAbrirCierre}
-        />
-      )}
-
-      {/* ═══ Row 1.5: Wallet / Accounts ═══ */}
-      <div className="dash-col-12">
+      <h2 className="esc-detalle-titulo">Más detalle</h2>
+      <div className="dash-12">
+      {/* ═══ Cuentas: alta, edicion y ajuste de saldos ═══ */}
+      <div className="dash-col-12" id="esc-cuentas">
         <WalletSection
           accounts={accounts}
           currency={currency as any}
@@ -254,7 +316,7 @@ export function Dashboard({
           budgets={budgets}
           goals={goals}
           selectedMonth={selectedMonth}
-          onCreateGoal={onCreateGoal}
+          onCreateGoal={onNuevaMeta}
         />
       </div>
 
@@ -268,24 +330,11 @@ export function Dashboard({
         />
       </div>
 
-      {/* ═══ Row 6: Metas activas (strip horizontal) ═══ */}
-      <div className="dash-col-12">
-        <GoalsStrip goals={goals} currency={currency} />
-      </div>
-
       {/* ═══ Row 7: Mapa de calor de los ultimos 3 meses ═══ */}
       <div className="dash-col-12">
         <CalendarHeatmap data={heatmapData} currency={currency} />
       </div>
 
-      {/* ═══ Row 8: Movimientos recientes (con cuenta) ═══ */}
-      <div className="dash-col-12">
-        <RecentTransactionsCard
-          transactions={transactions}
-          accounts={accounts}
-          currency={currency}
-          limit={6}
-        />
       </div>
     </div>
   );

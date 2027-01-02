@@ -323,7 +323,7 @@ export function OwnerLabelsModal({ onClose , foco}: OwnerLabelsModalProps) {
           {monedaElegida && monedaElegida !== base && (
             <div style={{
               padding: 12, marginBottom: 12, borderRadius: 10,
-              border: '1px solid var(--border-color)', background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid var(--border-color)', background: 'rgba(var(--velo, 255, 255, 255), 0.03)',
             }}>
               <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 10px', lineHeight: 1.5 }}>
                 Cambiar de <strong>{simboloDe(base)}</strong> a <strong>{simboloDe(monedaElegida)}</strong>.

@@ -115,6 +115,11 @@
   opacity: 0.55;
 }
 
+/* Plegado solo cabe el boton: el logo quedaba aplastado en una rayita. */
+.sidebar.collapsed .sidebar-logo {
+  display: none;
+}
+
 .sidebar.collapsed .sidebar-logo-text {
   opacity: 0;
   width: 0;
@@ -151,6 +156,7 @@
 }
 
 .sidebar-nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.75rem;

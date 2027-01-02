@@ -176,7 +176,7 @@ export const RecurringCalendar = ({
                 const cellStyle: React.CSSProperties = c.count === 0
                   ? {}
                   : c.income > c.expense
-                    ? { background: `rgba(0, 209, 178, ${0.10 + 0.55 * incIntensity})` }
+                    ? { background: `rgba(var(--rgb-ingreso, 0, 209, 178), ${0.10 + 0.55 * incIntensity})` }
                     : { background: `rgba(245, 158, 11, ${0.10 + 0.55 * expIntensity})` };
                 return (
                   <button

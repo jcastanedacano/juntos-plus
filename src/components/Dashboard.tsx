@@ -99,7 +99,7 @@ export function Dashboard({
     () => projectRecurringToBase(recurring, fxRates),
     [recurring, fxRates]
   );
-  // budgets y goals nunca se proyectaban: calculateDisponibleReal sumaba su
+  // budgets y goals nunca se proyectaban: los calculos sumaban su
   // importe en crudo, ignorando su moneda si traian una distinta a la base.
   const budgetsBase = useMemo(
     () => projectBudgetsToBase(budgets, fxRates),
@@ -112,8 +112,8 @@ export function Dashboard({
 
   // ─── Computed data (always on dominant-currency slice) ────────────
   const disponibleReal = useMemo(
-    () => calculateDisponibleReal(recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth),
-    [recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth]
+    () => calculateDisponibleReal(recurringBase, goalsBase, txnsBase, selectedMonth),
+    [recurringBase, goalsBase, txnsBase, selectedMonth]
   );
   const rule503020 = useMemo(
     () => calculateRule503020(recurringBase, budgetsBase, goalsBase, txnsBase, selectedMonth),
@@ -316,6 +316,7 @@ export function Dashboard({
           budgets={budgets}
           goals={goals}
           selectedMonth={selectedMonth}
+          disponible={disponibleReal}
           onCreateGoal={onNuevaMeta}
         />
       </div>

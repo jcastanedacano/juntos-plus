@@ -5,7 +5,7 @@ import { ownerOf } from '../../utils/ownership';
 import { useOwnerLabels } from '../../utils/ownerLabels';
 import { startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { parseDateOnly } from '../../utils/stableDate';
-import { esMesCerrado } from '../../utils/calculations';
+import { DisponibleRealBreakdown, esMesCerrado } from '../../utils/calculations';
 
 interface InsightsRowProps {
   transactions: Transaction[];
@@ -13,6 +13,8 @@ interface InsightsRowProps {
   budgets: Budget[];
   goals?: SavingsGoal[];
   selectedMonth?: Date;
+  /** La cifra de arriba del escritorio, para la sugerencia del dia gastable. */
+  disponible?: DisponibleRealBreakdown;
   onAction?: (insight: FinancialInsight, options?: { compatibleGoals?: SavingsGoal[] }) => void;
   onCreateGoal?: () => void;
 }
@@ -67,13 +69,14 @@ export function InsightsRow({
   budgets,
   goals = [],
   selectedMonth,
+  disponible,
   onAction,
   onCreateGoal,
 }: InsightsRowProps) {
   const ownerLabels = useOwnerLabels();
   const insights = useMemo(
-    () => generateInsights(transactions, recurring, budgets, selectedMonth).slice(0, 3),
-    [transactions, recurring, budgets, selectedMonth]
+    () => generateInsights(transactions, recurring, budgets, selectedMonth, disponible).slice(0, 3),
+    [transactions, recurring, budgets, selectedMonth, disponible]
   );
   const ref = selectedMonth || new Date();
   const cerrado = esMesCerrado(ref);

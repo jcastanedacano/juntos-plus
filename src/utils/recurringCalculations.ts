@@ -14,6 +14,15 @@ export function toMonthlyAmount(r: RecurringTransaction): number {
 }
 
 /**
+ * Si un recurrente sigue pesando en el mes. Pagar antes de la fecha lo deja en
+ * pausa hasta la siguiente (`pausedUntil`) y sigue siendo un fijo; solo deja de
+ * serlo el que se pauso a mano.
+ */
+export function sigueVigente(r: RecurringTransaction): boolean {
+  return r.isActive || Boolean(r.pausedUntil);
+}
+
+/**
  * Get the next charge date from today (or from a reference date).
  */
 export function getNextCharge(r: RecurringTransaction, from?: Date): Date {

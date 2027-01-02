@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { RecurringTransaction, Transaction, HogarConfig, Cierre } from '../../types';
+import { RecurringTransaction, Transaction, SavingsGoal, HogarConfig, Cierre } from '../../types';
 import { CierreCard } from '../CierreMes';
 import { MesadaCard } from '../dashboard/MesadaCard';
-import { formatCurrency } from '../../utils/calculations';
-import { useFxRates, projectToBase, projectRecurringToBase } from '../../utils/fx';
+import { formatCurrency, movimientosSueltos } from '../../utils/calculations';
+import { useFxRates, projectToBase, projectRecurringToBase, projectGoalsToBase } from '../../utils/fx';
 import { parseDateOnly } from '../../utils/stableDate';
 import {
   calcularResumenMes, gastoPorDia, mayoresDelMes,
@@ -21,6 +21,7 @@ export type HomeSection = 'resumen' | 'fijos' | 'nosotros';
 interface MobileHomeViewProps {
   transactions: Transaction[];
   recurring: RecurringTransaction[];
+  goals: SavingsGoal[];
   currency: string;
   section: HomeSection;
   onSectionChange: (s: HomeSection) => void;
@@ -64,7 +65,7 @@ const SECCIONES: { id: HomeSection; label: string }[] = [
 ];
 
 export function MobileHomeView({
-  transactions, recurring, currency, section, onSectionChange,
+  transactions, recurring, goals, currency, section, onSectionChange,
   onGoSubscriptions, onAssignAuthors, onNavigate, onImport,
   hogarConfig = {}, onSaveHogarConfig, cierres = [], onAbrirCierre,
 }: MobileHomeViewProps) {
@@ -93,6 +94,10 @@ export function MobileHomeView({
   const recurringBase = useMemo(
     () => projectRecurringToBase(recurring, fxRates),
     [recurring, fxRates]
+  );
+  const goalsBase = useMemo(
+    () => projectGoalsToBase(goals, fxRates),
+    [goals, fxRates]
   );
 
   return (
@@ -147,6 +152,7 @@ export function MobileHomeView({
         <Resumen
           transactions={transactionsBase}
           recurring={recurringBase}
+          goals={goalsBase}
           hoy={hoy}
           money={money}
           oculto={oculto}
@@ -193,18 +199,27 @@ export function MobileHomeView({
 /* ── Resumen ───────────────────────────────────────────────────────── */
 
 function Resumen({
-  transactions, recurring, hoy, money, oculto, onImport, onVerFijos,
+  transactions, recurring, goals, hoy, money, oculto, onImport, onVerFijos,
 }: {
   transactions: Transaction[];
   recurring: RecurringTransaction[];
+  goals: SavingsGoal[];
   hoy: Date;
   money: (n: number) => string;
   oculto: boolean;
   onImport?: () => void;
   onVerFijos: () => void;
 }) {
-  const r = useMemo(() => calcularResumenMes(transactions, recurring, hoy), [transactions, recurring, hoy]);
-  const dias = useMemo(() => gastoPorDia(transactions, hoy), [transactions, hoy]);
+  const r = useMemo(
+    () => calcularResumenMes(transactions, recurring, hoy, goals),
+    [transactions, recurring, hoy, goals]
+  );
+  // El grafico compara contra `gastado + libre`, que no incluye los fijos: un
+  // fijo anotado tampoco puede sumar en la linea.
+  const dias = useMemo(
+    () => gastoPorDia(movimientosSueltos(transactions, recurring), hoy),
+    [transactions, recurring, hoy]
+  );
   const mayores = useMemo(() => mayoresDelMes(transactions, hoy, 4), [transactions, hoy]);
 
   // «N× el ritmo» solo dice algo mientras N sea una cifra que se pueda leer.

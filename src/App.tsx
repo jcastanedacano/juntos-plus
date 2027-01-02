@@ -1322,6 +1322,7 @@ function App() {
         <MobileHomeView
           transactions={transactions}
           recurring={recurring}
+          goals={goalsView}
           currency={currency}
           section={homeSection}
           onSectionChange={setHomeSection}

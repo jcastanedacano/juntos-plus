@@ -37,7 +37,7 @@ describe('calcularResumenMes', () => {
     // Un gasto con sourceRecurringId ya esta dentro de fijosMensuales.
     const r = calcularResumenMes(
       [tx('2026-09-02', 325.8, { sourceRecurringId: 'luz' })],
-      [rec(1000, 'income'), rec(325.8, 'expense')],
+      [rec(1000, 'income'), rec(325.8, 'expense', { id: 'luz' })],
       HOY
     );
     expect(r.gastoVariable).toBe(0);

@@ -1,5 +1,5 @@
 import { SavingsGoal, RecurringTransaction } from '../types';
-import { toMonthlyAmount } from './recurringCalculations';
+import { toMonthlyAmount, sigueVigente } from './recurringCalculations';
 import { FxRates } from './fxTasas';
 
 /**
@@ -36,16 +36,17 @@ export function normalizarMeses(m: unknown): number {
 }
 
 /**
- * Lo que cuestan al mes los gastos recurrentes que siguen activos. Los
- * ingresos recurrentes no cuentan --el sueldo no es un gasto-- y tampoco los
- * pausados, que hoy no se estan pagando.
+ * Lo que cuestan al mes los gastos recurrentes vigentes. Los ingresos
+ * recurrentes no cuentan --el sueldo no es un gasto-- y tampoco los pausados a
+ * mano. El que esta en pausa por haberse pagado antes si cuenta: si no, pagar
+ * el alquiler unos dias antes encogeria el objetivo del fondo.
  *
  * Recibe los recurrentes YA proyectados a la moneda del hogar: aqui no se
  * convierte nada.
  */
 export function gastoRecurrenteMensual(recurrentes: RecurringTransaction[]): number {
   const total = recurrentes
-    .filter(r => r.type === 'expense' && r.isActive)
+    .filter(r => r.type === 'expense' && sigueVigente(r))
     .reduce((s, r) => s + toMonthlyAmount(r), 0);
   return round2(total);
 }

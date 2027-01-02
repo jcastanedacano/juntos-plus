@@ -17,6 +17,8 @@ interface InsightsRowProps {
   disponible?: DisponibleRealBreakdown;
   onAction?: (insight: FinancialInsight, options?: { compatibleGoals?: SavingsGoal[] }) => void;
   onCreateGoal?: () => void;
+  /** En la vista principal, sin sugerencias no se ocupa sitio. */
+  ocultarSiVacio?: boolean;
 }
 
 const SEVERITY_TONE: Record<FinancialInsight['severity'], 'amber' | 'blue' | 'green' | 'red'> = {
@@ -73,6 +75,7 @@ export function InsightsRow({
   disponible,
   onAction,
   onCreateGoal,
+  ocultarSiVacio,
 }: InsightsRowProps) {
   const ownerLabels = useOwnerLabels();
   const insights = useMemo(
@@ -81,6 +84,8 @@ export function InsightsRow({
   );
   const ref = selectedMonth || new Date();
   const cerrado = esMesCerrado(ref);
+
+  if (insights.length === 0 && ocultarSiVacio) return null;
 
   return (
     <>

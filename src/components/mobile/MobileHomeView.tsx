@@ -226,7 +226,10 @@ function Resumen({
   // Con poco margen el cociente se dispara --con S/ 20 libres en 24 dias da
   // 1140×-- y deja de informar: por encima de 5× la frase honesta es que el
   // ritmo no se sostiene, no el numero.
+  // Sin ningun ingreso, «libre» en negativo es lo que falta cubrir.
+  const sinIngresos = r.ingresoMensual === 0 && r.libre < 0;
   const ritmo = (() => {
+    if (sinIngresos) return { texto: 'anota tus ingresos para ver cuánto pueden gastar', alerta: false };
     if (r.libre <= 0) return { texto: 'sin margen este mes', alerta: true };
     const v = r.vecesElRitmo;
     if (v === null) return { texto: `${r.diasRestantes} días por delante`, alerta: false };
@@ -277,12 +280,16 @@ function Resumen({
       {/* Libre y Gastado pesaban igual --mismo tamanio, mismo color-- y el dato
           que decide es Libre. Ahora Libre ocupa el ancho completo con la cifra
           grande y color de estado; Gastado queda como contexto de una linea. */}
-      <div className={`cl-hero ${r.libre <= 0 ? 'alerta' : ''}`}>
+      <div className={`cl-hero ${r.libre <= 0 && !sinIngresos ? 'alerta' : ''}`}>
         <div className="cl-kicker">Libre</div>
         <div className="cl-amount is-l cl-hero-value">{money(r.libre)}</div>
         <div className="cl-meta">
-          para los {r.diasRestantes} días que quedan
-          {r.libre > 0 && r.diasRestantes > 0 && ` · ${money(r.ritmoSostenible)} por día`}
+          {sinIngresos ? `faltan los ingresos de ${mesLabel}` : (
+            <>
+              para los {r.diasRestantes} días que quedan
+              {r.libre > 0 && r.diasRestantes > 0 && ` · ${money(r.ritmoSostenible)} por día`}
+            </>
+          )}
         </div>
       </div>
 

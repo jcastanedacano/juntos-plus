@@ -34,6 +34,7 @@
 .esc-grid > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .esc-grid > div > .esc-card { flex: 1 1 auto; }
 .esc-grid > .esc-12 { grid-column: span 12; }
+.esc-grid > .esc-12:empty { display: none; }
 .esc-grid > .esc-saldo-celda { grid-column: span 5; }
 .esc-grid > .esc-pulso-celda { grid-column: span 3; }
 .esc-grid > .esc-flujo-celda { grid-column: span 4; }
@@ -300,7 +301,10 @@
 .esc-tramos--mal i.lleno { background: var(--esc-mal); }
 .esc-limite-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; }
 
-.esc-detalle-titulo { font-size: 1rem; font-weight: 600; margin: 8px 0 0; color: var(--text-primary); }
+.esc-detalle-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.esc-detalle-titulo { font-size: 1rem; font-weight: 600; margin: 0; color: var(--text-primary); }
+.esc-detalle-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--border-color); border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.esc-detalle-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 
 .header-tema-btn {
   display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer;

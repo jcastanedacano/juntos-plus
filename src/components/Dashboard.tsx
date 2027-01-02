@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Transaction, SavingsGoal, Account, RecurringTransaction, Budget, HogarConfig, Cierre, TransactionType } from '../types';
 import { useFxRates, projectToBase, projectRecurringToBase, projectBudgetsToBase, projectGoalsToBase } from '../utils/fx';
 import {
@@ -54,6 +54,12 @@ interface DashboardProps {
   cierres?: Cierre[];
   onAbrirCierre?: (mes: string) => void;
 }
+
+// Si cada quien dejo abierto el detalle, se respeta al volver.
+const CLAVE_DETALLE = 'juntos:inicioDetalle';
+const detalleGuardado = (): boolean => {
+  try { return localStorage.getItem(CLAVE_DETALLE) === 'abierto'; } catch { return false; }
+};
 
 export function Dashboard({
   transactions,
@@ -148,8 +154,17 @@ export function Dashboard({
   const proximos = useMemo(() => proximosPagos(recurringBase), [recurringBase]);
   const tarjetas = accounts.filter(a => a.type === 'credit');
 
-  const verCuentas = () =>
-    document.getElementById('esc-cuentas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const [verDetalle, setVerDetalle] = useState(detalleGuardado);
+  const alternarDetalle = () => {
+    setVerDetalle(!verDetalle);
+    try { localStorage.setItem(CLAVE_DETALLE, verDetalle ? 'cerrado' : 'abierto'); } catch { /* sin almacenamiento */ }
+  };
+
+  // Las cuentas viven en el detalle: hay que abrirlo antes de bajar hasta ellas.
+  const verCuentas = () => {
+    setVerDetalle(true);
+    setTimeout(() => document.getElementById('esc-cuentas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
 
   return (
     <div className="esc">
@@ -159,6 +174,7 @@ export function Dashboard({
             proximos={proximos}
             disponible={disponibleReal}
             balanceDelMes={stats.balance}
+            sinMovimientos={stats.totalIncome === 0 && stats.totalExpenses === 0}
             mes={mes}
             moneda={currency}
             onVerRecurrentes={() => onNavigate('recurring')}
@@ -203,6 +219,19 @@ export function Dashboard({
         </div>
         <div className="esc-flujo-celda">
           <FlujoCard serie={serie} moneda={currency} />
+        </div>
+
+        <div className="esc-12">
+          <InsightsRow
+            transactions={txnsBase}
+            recurring={recurringBase}
+            budgets={budgetsBase}
+            goals={goals}
+            selectedMonth={selectedMonth}
+            disponible={disponibleReal}
+            onCreateGoal={onNuevaMeta}
+            ocultarSiVacio
+          />
         </div>
 
         <div className="esc-tercio">
@@ -250,7 +279,13 @@ export function Dashboard({
         </div>
       </div>
 
-      <h2 className="esc-detalle-titulo">Más detalle</h2>
+      <div className="esc-detalle-cabecera">
+        <h2 className="esc-detalle-titulo">Más detalle</h2>
+        <button type="button" className="esc-detalle-btn" aria-expanded={verDetalle} onClick={alternarDetalle}>
+          {verDetalle ? 'Ocultar' : 'Ver cuentas, proyección y análisis'}
+        </button>
+      </div>
+      {verDetalle && (
       <div className="dash-12">
       {/* ═══ Cuentas: alta, edicion y ajuste de saldos ═══ */}
       <div className="dash-col-12" id="esc-cuentas">
@@ -308,19 +343,6 @@ export function Dashboard({
         </div>
       )}
 
-      {/* ═══ Row 4: Insights (full width, actionable) ═══ */}
-      <div className="dash-col-12">
-        <InsightsRow
-          transactions={txnsBase}
-          recurring={recurringBase}
-          budgets={budgetsBase}
-          goals={goals}
-          selectedMonth={selectedMonth}
-          disponible={disponibleReal}
-          onCreateGoal={onNuevaMeta}
-        />
-      </div>
-
       {/* ═══ Row 5: Suscripciones — full width ═══ */}
       <div className="dash-col-12">
         <SubscriptionsPanel
@@ -337,6 +359,7 @@ export function Dashboard({
       </div>
 
       </div>
+      )}
     </div>
   );
 }

@@ -25,7 +25,9 @@ beforeAll(() => {
   vi.setSystemTime(new Date(2027, 0, 15, 12));
   // Un dolar vale 4 soles, para que las cuentas salgan redondas.
   vi.stubGlobal('localStorage', {
-    getItem: (clave: string) => clave === 'juntos:fxRates' ? JSON.stringify({ USD: 4, EUR: 5 }) : null,
+    // Las tarjetas que se prueban estan en «Más detalle», cerrado por defecto.
+    getItem: (clave: string) => clave === 'juntos:fxRates' ? JSON.stringify({ USD: 4, EUR: 5 })
+      : clave === 'juntos:inicioDetalle' ? 'abierto' : null,
     setItem: () => {}, removeItem: () => {},
   });
 });

@@ -17,6 +17,8 @@ interface InsightsRowProps {
   disponible?: DisponibleRealBreakdown;
   onAction?: (insight: FinancialInsight, options?: { compatibleGoals?: SavingsGoal[] }) => void;
   onCreateGoal?: () => void;
+  /** En la vista principal, sin sugerencias no se ocupa sitio. */
+  ocultarSiVacio?: boolean;
 }
 
 const SEVERITY_TONE: Record<FinancialInsight['severity'], 'amber' | 'blue' | 'green' | 'red'> = {
@@ -33,6 +35,7 @@ const TYPE_TAG: Record<FinancialInsight['type'], string> = {
   spending_pace: 'Ritmo',
   daily_budget: 'Día gastable',
   trend_alert: 'Tendencia',
+  missing_income: 'Ingresos',
 };
 
 // Returns the owner that contributed the most expense in this category for
@@ -72,6 +75,7 @@ export function InsightsRow({
   disponible,
   onAction,
   onCreateGoal,
+  ocultarSiVacio,
 }: InsightsRowProps) {
   const ownerLabels = useOwnerLabels();
   const insights = useMemo(
@@ -81,6 +85,8 @@ export function InsightsRow({
   const ref = selectedMonth || new Date();
   const cerrado = esMesCerrado(ref);
 
+  if (insights.length === 0 && ocultarSiVacio) return null;
+
   return (
     <>
       <div className="dr-section-head">
@@ -88,7 +94,7 @@ export function InsightsRow({
       </div>
       {insights.length === 0 ? (
         <div className="insights-empty">
-          {cerrado ? 'Nada fuera de lo habitual ese mes.' : 'Sin sugerencias por ahora: todo va en orden ✨'}
+          {cerrado ? 'Nada fuera de lo habitual ese mes.' : 'Sin sugerencias por ahora.'}
         </div>
       ) : (
         <div className="insights-row">

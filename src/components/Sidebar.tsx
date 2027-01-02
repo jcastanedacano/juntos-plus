@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -17,6 +18,7 @@ import {
   Scale,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X
 } from 'lucide-react';
@@ -37,20 +39,11 @@ interface SidebarProps {
   onImportBcpPdf?: () => void;
 }
 
-const navItems: { id: ViewType; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'transactions', label: 'Transacciones', icon: ArrowLeftRight },
-  { id: 'recurring', label: 'Recurrentes', icon: RefreshCw },
-  { id: 'subscriptions', label: 'Suscripciones', icon: Repeat },
-  { id: 'savings', label: 'Ahorro', icon: PiggyBank },
-  { id: 'credit', label: 'Crédito', icon: CreditCard },
-  { id: 'budgets', label: 'Presupuestos', icon: Wallet },
-  { id: 'goals', label: 'Metas', icon: Target },
-  { id: 'networth', label: 'Patrimonio', icon: Landmark },
-  { id: 'alignment', label: 'Alineación', icon: HeartHandshake },
-  { id: 'decisions', label: 'Decidir juntos', icon: Scale },
-  { id: 'recap', label: 'Recap anual', icon: Sparkles },
-];
+type Entrada = { label: string; icon: typeof LayoutDashboard; vista?: ViewType; accion?: () => void };
+
+// Las pantallas, agrupadas por lo que la pareja viene a hacer. «Dashboard»
+// queda suelto arriba.
+const inicio: Entrada = { vista: 'dashboard', label: 'Dashboard', icon: LayoutDashboard };
 
 export function Sidebar({
   currentView,
@@ -75,6 +68,70 @@ export function Sidebar({
   const handleAction = (action?: () => void) => {
     if (action) action();
     if (onMobileClose) onMobileClose();
+  };
+
+  const grupos: { titulo: string; entradas: Entrada[] }[] = [
+    {
+      titulo: 'Mi dinero',
+      entradas: [
+        { vista: 'transactions', label: 'Transacciones', icon: ArrowLeftRight },
+        { vista: 'credit', label: 'Crédito', icon: CreditCard },
+      ],
+    },
+    {
+      titulo: 'Planificar',
+      entradas: [
+        { vista: 'budgets', label: 'Presupuestos', icon: Wallet },
+        { vista: 'recurring', label: 'Recurrentes', icon: RefreshCw },
+        { vista: 'subscriptions', label: 'Suscripciones', icon: Repeat },
+        { vista: 'goals', label: 'Metas', icon: Target },
+        { vista: 'savings', label: 'Ahorro', icon: PiggyBank },
+      ],
+    },
+    {
+      titulo: 'Nuestro dinero',
+      entradas: [
+        ...(onOpenOwnerLabels ? [{ accion: onOpenOwnerLabels, label: 'Pareja', icon: Users }] : []),
+        { vista: 'alignment', label: 'Alineación', icon: HeartHandshake },
+        { vista: 'decisions', label: 'Decidir juntos', icon: Scale },
+      ],
+    },
+    {
+      titulo: 'Analizar',
+      entradas: [
+        { vista: 'networth', label: 'Patrimonio', icon: Landmark },
+        { vista: 'recap', label: 'Recap anual', icon: Sparkles },
+      ],
+    },
+    {
+      titulo: 'Configuración',
+      entradas: [
+        ...(onImportBcpPdf ? [{ accion: onImportBcpPdf, label: 'Importar', icon: Download }] : []),
+        ...(onOpenNotifications ? [{ accion: onOpenNotifications, label: 'Notificaciones', icon: Bell }] : []),
+        ...(onOpenSettings ? [{ accion: onOpenSettings, label: 'Ajustes', icon: Settings }] : []),
+      ],
+    },
+  ];
+
+  // Sin tocar nada, solo queda abierto el grupo de la pantalla actual. En modo
+  // iconos no hay titulos que plegar: se ven todas.
+  const [elegidos, setElegidos] = useState<Record<string, boolean>>({});
+  const soloIconos = isCollapsed && !isMobileOpen;
+
+  const entrada = ({ label, icon: Icon, vista, accion }: Entrada) => {
+    const activa = vista !== undefined && currentView === vista;
+    return (
+      <button
+        key={label}
+        className={`sidebar-nav-item ${activa ? 'active' : ''}`}
+        onClick={() => (vista ? handleNavClick(vista) : handleAction(accion))}
+        title={isCollapsed ? label : undefined}
+      >
+        <Icon className="sidebar-nav-icon" size={18} />
+        <span className="sidebar-nav-text">{label}</span>
+        {activa && <span className="sidebar-nav-dot" aria-hidden="true" />}
+      </button>
+    );
   };
 
   return (
@@ -116,68 +173,27 @@ export function Sidebar({
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentView === item.id;
+          {entrada(inicio)}
+          {grupos.filter(g => g.entradas.length > 0).map(g => {
+            const abierto = soloIconos
+              || (elegidos[g.titulo] ?? g.entradas.some(e => e.vista === currentView));
             return (
-              <button
-                key={item.id}
-                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => handleNavClick(item.id)}
-                title={isCollapsed ? item.label : undefined}
-              >
-                <Icon className="sidebar-nav-icon" size={18} />
-                <span className="sidebar-nav-text">{item.label}</span>
-                {isActive && <span className="sidebar-nav-dot" aria-hidden="true" />}
-              </button>
+              <div key={g.titulo} className="sidebar-grupo">
+                {!soloIconos && (
+                  <button
+                    type="button"
+                    className="sidebar-grupo-titulo"
+                    aria-expanded={abierto}
+                    onClick={() => setElegidos(previos => ({ ...previos, [g.titulo]: !abierto }))}
+                  >
+                    <span>{g.titulo}</span>
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+                )}
+                {abierto && g.entradas.map(entrada)}
+              </div>
             );
           })}
-
-          {(onOpenImport || onOpenSettings || onOpenOwnerLabels || onOpenNotifications) && (
-            <>
-              <div className="sidebar-section-label">Datos</div>
-              {onImportBcpPdf && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => handleAction(onImportBcpPdf)}
-                  title={isCollapsed ? 'Importar' : undefined}
-                >
-                  <Download className="sidebar-nav-icon" size={18} />
-                  <span className="sidebar-nav-text">Importar</span>
-                </button>
-              )}
-              {onOpenOwnerLabels && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => handleAction(onOpenOwnerLabels)}
-                  title={isCollapsed ? 'Pareja' : undefined}
-                >
-                  <Users className="sidebar-nav-icon" size={18} />
-                  <span className="sidebar-nav-text">Pareja</span>
-                </button>
-              )}
-              {onOpenNotifications && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => handleAction(onOpenNotifications)}
-                  title={isCollapsed ? 'Notificaciones' : undefined}
-                >
-                  <Bell size={18} />
-                  {!isCollapsed && <span>Notificaciones</span>}
-                </button>
-              )}
-              {onOpenSettings && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => handleAction(onOpenSettings)}
-                  title={isCollapsed ? 'Ajustes' : undefined}
-                >
-                  <Settings className="sidebar-nav-icon" size={18} />
-                  <span className="sidebar-nav-text">Ajustes</span>
-                </button>
-              )}
-            </>
-          )}
         </nav>
 
         <div className="sidebar-footer">

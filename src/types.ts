@@ -378,7 +378,7 @@ export interface CancellationGuideData {
 // ─── Insights Types ──────────────────────────────────────────────────────
 export interface FinancialInsight {
   id: string;
-  type: 'phantom_spending' | 'unusual_spending' | 'month_forecast' | 'spending_pace' | 'daily_budget' | 'trend_alert';
+  type: 'phantom_spending' | 'unusual_spending' | 'month_forecast' | 'spending_pace' | 'daily_budget' | 'trend_alert' | 'missing_income';
   title: string;
   description: string;
   severity: 'info' | 'warning' | 'danger' | 'success';

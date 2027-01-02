@@ -42,6 +42,24 @@ export function generateInsights(
   const cerrado = esMesCerrado(ref, today);
   let id = 0;
 
+  // Con el disponible en rojo, o sin un solo ingreso contra el que medir, no
+  // cabe felicitar a nadie.
+  const sinIngresos = disponible !== undefined && disponible.totalIngresos === 0;
+  const enRojo = disponible !== undefined && disponible.disponibleAjustado < 0;
+
+  // 0. Faltan los ingresos: no es que se haya gastado de mas.
+  if (!cerrado && sinIngresos && enRojo) {
+    const porCubrir = -disponible!.disponibleAjustado;
+    insights.push({
+      id: `insight_${++id}`,
+      type: 'missing_income',
+      title: `Faltan los ingresos de ${ref.toLocaleDateString('es-PE', { month: 'long' }).toLowerCase()}`,
+      description: `Hay S/ ${porCubrir.toFixed(0)} entre fijos, metas y gastos, y ningún ingreso anotado ni recurrente. Regístralo para saber cuánto queda.`,
+      severity: 'warning',
+      value: porCubrir,
+    });
+  }
+
   // 1. Phantom spending: small recurring charges that add up
   const smallRecurring = recurring.filter(r =>
     r.isActive && r.type === 'expense' && toMonthlyAmount(r) < 20
@@ -107,7 +125,7 @@ export function generateInsights(
   const projectedExpenses = totalExpenses + pendingRecurring + (totalExpenses / Math.max(dayOfMonth, 1)) * daysRemaining * 0.5;
   const projectedBalance = (totalIncome || expectedIncome) - projectedExpenses;
 
-  if (!cerrado && dayOfMonth >= 5) {
+  if (!cerrado && dayOfMonth >= 5 && !sinIngresos && !(enRojo && projectedBalance >= 0)) {
     insights.push({
       id: `insight_${++id}`,
       type: 'month_forecast',
@@ -131,8 +149,10 @@ export function generateInsights(
       return s;
     }, 0);
 
-    if (monthlyBudget > 0) {
-      const overBudget = projectedTotal > monthlyBudget;
+    const overBudget = projectedTotal > monthlyBudget;
+    // «Vas bien» necesita algo gastado, ingresos y el disponible en positivo.
+    const puedeFelicitar = totalExpenses > 0 && !sinIngresos && !enRojo;
+    if (monthlyBudget > 0 && (overBudget || puedeFelicitar)) {
       insights.push({
         id: `insight_${++id}`,
         type: 'spending_pace',
@@ -148,19 +168,22 @@ export function generateInsights(
 
   // 5. Daily budget remaining. No se calcula aqui: es la misma cifra que la
   // de Inicio, y quien llama la pasa ya hecha.
-  if (!cerrado && disponible && disponible.diasRestantes > 0 && disponible.totalIngresos > 0) {
+  if (!cerrado && disponible && !sinIngresos && (disponible.diasRestantes > 0 || enRojo)) {
     const { disponibleAjustado: libre, disponiblePorDia: porDia, diasRestantes } = disponible;
 
-    insights.push({
+    const diaGastable: FinancialInsight = {
       id: `insight_${++id}`,
       type: 'daily_budget',
-      title: 'Presupuesto diario disponible',
+      title: enRojo ? 'Gastos por encima de lo disponible' : 'Presupuesto diario disponible',
       description: libre > 0
         ? `Te quedan S/ ${libre.toFixed(0)} para ${diasRestantes} días → S/ ${porDia.toFixed(0)} por día.`
         : `Van S/ ${Math.abs(libre).toFixed(0)} por encima de lo que quedaba libre este mes.`,
       severity: porDia > 50 ? 'info' : porDia > 0 ? 'warning' : 'danger',
       value: porDia,
-    });
+    };
+    // En rojo va primero: Inicio solo enseña tres.
+    if (enRojo) insights.unshift({ ...diaGastable, severity: 'danger' });
+    else insights.push(diaGastable);
   }
 
   // 6. Trend alerts (categories growing month over month)
